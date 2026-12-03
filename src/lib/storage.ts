@@ -1,0 +1,164 @@
+import type { DayLog, TrackerState, UserGoals } from "@/types/tracker";
+import { createDemoState } from "./presets";
+import { getTodayKey, shiftDateKey } from "./date";
+
+export const STORAGE_KEY = "ironpulse_gym_tracker_v1";
+
+export const DEFAULT_GOALS: UserGoals = {
+  calories: 2400,
+  protein: 165,
+  carbs: 260,
+  fat: 75,
+  waterMl: 3000,
+  weeklyWorkouts: 4,
+  targetWeight: 74,
+  weightUnit: "kg",
+};
+
+export function createEmptyDay(date: string): DayLog {
+  return {
+    date,
+    workout: null,
+    waterEntries: [],
+    foodEntries: [],
+  };
+}
+
+export function loadTrackerState(): TrackerState {
+  if (typeof window === "undefined") {
+    return { goals: DEFAULT_GOALS, days: {} };
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const demo = createDemoState(DEFAULT_GOALS);
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+      return demo;
+    }
+    const parsed = JSON.parse(raw) as Partial<TrackerState>;
+    return {
+      goals: { ...DEFAULT_GOALS, ...(parsed.goals ?? {}) },
+      days: parsed.days ?? {},
+    };
+  } catch {
+    return createDemoState(DEFAULT_GOALS);
+  }
+}
+
+export function saveTrackerState(state: TrackerState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getDayTotals(day: DayLog | undefined) {
+  const waterMl = (day?.waterEntries ?? []).reduce(
+    (sum, item) => sum + item.amountMl,
+    0
+  );
+  const calories = (day?.foodEntries ?? []).reduce(
+    (sum, item) => sum + item.calories,
+    0
+  );
+  const protein = (day?.foodEntries ?? []).reduce(
+    (sum, item) => sum + item.protein,
+    0
+  );
+  const carbs = (day?.foodEntries ?? []).reduce(
+    (sum, item) => sum + item.carbs,
+    0
+  );
+  const fat = (day?.foodEntries ?? []).reduce((sum, item) => sum + item.fat, 0);
+
+  let completedSets = 0;
+  let totalSets = 0;
+  let totalVolume = 0;
+  const exerciseCount = day?.workout?.exercises.length ?? 0;
+
+  if (day?.workout) {
+    for (const ex of day.workout.exercises) {
+      for (const s of ex.sets) {
+        totalSets += 1;
+        if (s.completed) {
+          completedSets += 1;
+          totalVolume += s.weight * s.reps;
+        }
+      }
+    }
+  }
+
+  return {
+    waterMl,
+    calories,
+    protein,
+    carbs,
+    fat,
+    exerciseCount,
+    completedSets,
+    totalSets,
+    totalVolume: Math.round(totalVolume),
+    hasWorkout: exerciseCount > 0,
+  };
+}
+
+export function computeActiveStreak(days: Record<string, DayLog>): number {
+  let streak = 0;
+  let cursor = getTodayKey();
+
+  for (let i = 0; i < 365; i++) {
+    const day = days[cursor];
+    const totals = getDayTotals(day);
+    const hasActivity =
+      totals.hasWorkout || totals.waterMl > 0 || totals.calories > 0;
+    if (hasActivity) {
+      streak += 1;
+      cursor = shiftDateKey(cursor, -1);
+    } else if (i === 0) {
+      // Allow today to still be in progress if yesterday had activity
+      cursor = shiftDateKey(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+export function computePersonalRecords(
+  days: Record<string, DayLog>
+): Array<{ exercise: string; maxWeight: number; reps: number; date: string }> {
+  const bestByExercise = new Map<
+    string,
+    { exercise: string; maxWeight: number; reps: number; date: string }
+  >();
+
+  for (const [date, day] of Object.entries(days)) {
+    if (!day.workout) continue;
+    for (const ex of day.workout.exercises) {
+      const key = ex.name.trim().toLowerCase();
+      if (!key) continue;
+      for (const s of ex.sets) {
+        if (!s.completed || s.weight <= 0) continue;
+        const current = bestByExercise.get(key);
+        if (
+          !current ||
+          s.weight > current.maxWeight ||
+          (s.weight === current.maxWeight && s.reps > current.reps)
+        ) {
+          bestByExercise.set(key, {
+            exercise: ex.name.trim(),
+            maxWeight: s.weight,
+            reps: s.reps,
+            date,
+          });
+        }
+      }
+    }
+  }
+
+  return Array.from(bestByExercise.values())
+    .sort((a, b) => b.maxWeight - a.maxWeight)
+    .slice(0, 6);
+}

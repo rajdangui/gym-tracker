@@ -1,0 +1,98 @@
+export type WeightUnit = "kg" | "lb";
+
+export type MuscleGroup =
+  | "Chest"
+  | "Back"
+  | "Legs"
+  | "Shoulders"
+  | "Arms"
+  | "Core"
+  | "Cardio";
+
+export type MealCategory = "Breakfast" | "Lunch" | "Dinner" | "Snacks";
+
+export type NavTab = "overview" | "workout" | "calories" | "water" | "progress";
+
+export interface ExerciseSet {
+  id: string;
+  weight: number;
+  reps: number;
+  completed: boolean;
+}
+
+export interface ExerciseEntry {
+  id: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  sets: ExerciseSet[];
+}
+
+export interface WorkoutLog {
+  title: string;
+  notes: string;
+  durationMinutes: number;
+  exercises: ExerciseEntry[];
+}
+
+export interface WaterEntry {
+  id: string;
+  amountMl: number;
+  timestamp: string;
+}
+
+export interface FoodEntry {
+  id: string;
+  name: string;
+  meal: MealCategory;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  timestamp: string;
+}
+
+export interface DayLog {
+  date: string; // YYYY-MM-DD
+  workout: WorkoutLog | null;
+  waterEntries: WaterEntry[];
+  foodEntries: FoodEntry[];
+  bodyWeight?: number;
+}
+
+export interface UserGoals {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  waterMl: number;
+  weeklyWorkouts: number;
+  targetWeight: number;
+  weightUnit: WeightUnit;
+}
+
+export interface TrackerState {
+  goals: UserGoals;
+  days: Record<string, DayLog>;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  focus: string;
+  estimatedMinutes: number;
+  exercises: Array<{
+    name: string;
+    muscleGroup: MuscleGroup;
+    defaultSets: Array<{ weight: number; reps: number }>;
+  }>;
+}
+
+export interface FoodPreset {
+  id: string;
+  name: string;
+  meal: MealCategory;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
