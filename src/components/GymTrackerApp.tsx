@@ -13,6 +13,7 @@ import {
   Flame,
   LayoutDashboard,
   Loader2,
+  Sparkles,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -25,13 +26,12 @@ import type {
   WorkoutLog,
 } from "@/types/tracker";
 import {
-  DEFAULT_GOALS,
   computeActiveStreak,
   createEmptyDay,
+  createEmptyState,
   getDayTotals,
-  isLocalDemoUntouched,
+  hasAnyTrackerData,
   loadTrackerState,
-  markLocalAsUserEdited,
   saveTrackerState,
 } from "@/lib/storage";
 import {
@@ -43,7 +43,6 @@ import {
   pushCloudState,
   signOutCloud,
 } from "@/lib/firebase-cloud";
-import { createDemoState } from "@/lib/presets";
 import {
   formatDisplayDate,
   formatTimeNow,
@@ -65,21 +64,38 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
   accent: string;
 }> = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard, accent: "text-white" },
-  { id: "workout", label: "Workouts", icon: Dumbbell, accent: "text-emerald-400" },
-  { id: "calories", label: "Calories", icon: Flame, accent: "text-orange-400" },
+  {
+    id: "overview",
+    label: "Overview",
+    icon: LayoutDashboard,
+    accent: "text-white",
+  },
+  {
+    id: "workout",
+    label: "Workouts",
+    icon: Dumbbell,
+    accent: "text-emerald-400",
+  },
+  {
+    id: "calories",
+    label: "Calories",
+    icon: Flame,
+    accent: "text-orange-400",
+  },
   { id: "water", label: "Water", icon: Droplets, accent: "text-cyan-400" },
-  { id: "progress", label: "Progress", icon: TrendingUp, accent: "text-violet-400" },
+  {
+    id: "progress",
+    label: "Progress",
+    icon: TrendingUp,
+    accent: "text-violet-400",
+  },
 ];
 
 export default function GymTrackerApp() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
-  const [state, setState] = useState<TrackerState>({
-    goals: DEFAULT_GOALS,
-    days: {},
-  });
+  const [state, setState] = useState<TrackerState>(() => createEmptyState());
 
   // Cloud Auth & Sync State
   const [session, setSession] = useState<CloudAuthSession | null>(null);
@@ -97,21 +113,16 @@ export default function GymTrackerApp() {
       try {
         const remote = await pullCloudState(activeSession);
         if (remote) {
-          const merged = mergeCloudAndLocalStates(
-            remote.state,
-            localSnapshot,
-            isLocalDemoUntouched()
-          );
+          const merged = mergeCloudAndLocalStates(remote.state, localSnapshot);
           skipNextCloudPushRef.current = true;
-          markLocalAsUserEdited();
           setState(merged);
           saveTrackerState(merged);
 
           const pushed = await pushCloudState(remote.session, merged);
           setSession(pushed.session);
           setLastSyncedAt(pushed.updatedAtMs);
-        } else {
-          // First-time cloud user: upload current local data
+        } else if (hasAnyTrackerData(localSnapshot)) {
+          // Only push initial cloud doc if user actually logged something locally
           const pushed = await pushCloudState(activeSession, localSnapshot);
           setSession(pushed.session);
           setLastSyncedAt(pushed.updatedAtMs);
@@ -162,7 +173,6 @@ export default function GymTrackerApp() {
     return () => window.clearTimeout(timer);
   }, [state, mounted, session]);
 
-  // Pull latest cloud state when switching back to this browser tab / phone app
   useEffect(() => {
     if (!session) return;
     const onVisibilityChange = async () => {
@@ -190,7 +200,6 @@ export default function GymTrackerApp() {
     state.days[selectedDate] ?? createEmptyDay(selectedDate);
 
   const updateCurrentDay = (updater: (day: DayLog) => DayLog) => {
-    markLocalAsUserEdited();
     setState((prev) => {
       const existing = prev.days[selectedDate] ?? createEmptyDay(selectedDate);
       return {
@@ -241,7 +250,7 @@ export default function GymTrackerApp() {
     }));
   };
 
-  const handleSaveBodyWeight = (weight: number | undefined) => {
+  const handleSaveBodyWeight = (weight: number | null) => {
     updateCurrentDay((day) => ({
       ...day,
       bodyWeight: weight,
@@ -249,19 +258,12 @@ export default function GymTrackerApp() {
   };
 
   const handleUpdateGoals = (goals: UserGoals) => {
-    markLocalAsUserEdited();
     setState((prev) => ({ ...prev, goals }));
   };
 
-  const handleLoadDemo = () => {
-    markLocalAsUserEdited();
-    setState((prev) => createDemoState(prev.goals));
-    setSelectedDate(getTodayKey());
-  };
-
   const handleResetAll = () => {
-    markLocalAsUserEdited();
-    setState((prev) => ({ goals: prev.goals, days: {} }));
+    setState(createEmptyState());
+    setSelectedDate(getTodayKey());
   };
 
   const handleAuthenticated = async (nextSession: CloudAuthSession) => {
@@ -283,6 +285,7 @@ export default function GymTrackerApp() {
 
   const streak = computeActiveStreak(state.days);
   const todayTotals = getDayTotals(currentDay);
+  const hasStarted = hasAnyTrackerData(state);
   const isToday = selectedDate === getTodayKey();
 
   if (!mounted) {
@@ -373,15 +376,26 @@ export default function GymTrackerApp() {
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-400">
-                Active Streak
+                {streak > 0 ? "Active Streak" : "Status"}
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
-                <Zap className="h-3.5 w-3.5" />
-                {streak}d
+                {streak > 0 ? (
+                  <>
+                    <Zap className="h-3.5 w-3.5" />
+                    {streak}d
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Welcome
+                  </>
+                )}
               </span>
             </div>
             <p className="mt-1.5 text-[11px] text-zinc-500">
-              Log workouts, meals, or water daily to keep your momentum going.
+              {streak > 0
+                ? "Keep logging daily to build your streak."
+                : "Add your first workout, meal, or water entry to begin."}
             </p>
           </div>
         </div>
@@ -450,22 +464,38 @@ export default function GymTrackerApp() {
               </button>
 
               <div className="hidden items-center gap-2 md:flex">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("calories")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
-                >
-                  <Flame className="h-3.5 w-3.5" />
-                  {todayTotals.calories} / {state.goals.calories} kcal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("water")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
-                >
-                  <Droplets className="h-3.5 w-3.5" />
-                  {(todayTotals.waterMl / 1000).toFixed(2)}L
-                </button>
+                {!hasStarted ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Welcome · Ready to track
+                  </span>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("calories")}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
+                    >
+                      <Flame className="h-3.5 w-3.5" />
+                      {currentDay.foodEntries.length > 0
+                        ? `${todayTotals.calories} kcal`
+                        : "—"}{" "}
+                      {state.goals.calories !== null
+                        ? `/ ${state.goals.calories} kcal`
+                        : ""}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("water")}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+                    >
+                      <Droplets className="h-3.5 w-3.5" />
+                      {currentDay.waterEntries.length > 0
+                        ? `${(todayTotals.waterMl / 1000).toFixed(2)}L`
+                        : "—"}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -479,6 +509,7 @@ export default function GymTrackerApp() {
               selectedDate={selectedDate}
               dayLog={currentDay}
               streak={streak}
+              userName={session?.displayName}
               onQuickAddWater={handleAddWater}
               onNavigate={setActiveTab}
             />
@@ -498,6 +529,7 @@ export default function GymTrackerApp() {
               goals={state.goals}
               onAddFood={handleAddFood}
               onDeleteFood={handleDeleteFood}
+              onNavigateToGoals={() => setActiveTab("progress")}
             />
           )}
 
@@ -509,6 +541,7 @@ export default function GymTrackerApp() {
               allDays={state.days}
               onAddWater={handleAddWater}
               onDeleteWater={handleDeleteWater}
+              onNavigateToGoals={() => setActiveTab("progress")}
             />
           )}
 
@@ -519,11 +552,7 @@ export default function GymTrackerApp() {
               currentBodyWeight={currentDay.bodyWeight}
               onSaveBodyWeight={handleSaveBodyWeight}
               onUpdateGoals={handleUpdateGoals}
-              onImportState={(imported) => {
-                markLocalAsUserEdited();
-                setState(imported);
-              }}
-              onLoadDemo={handleLoadDemo}
+              onImportState={setState}
               onResetAll={handleResetAll}
             />
           )}

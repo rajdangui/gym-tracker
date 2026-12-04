@@ -7,6 +7,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Target,
   Trash2,
   Utensils,
   Wand2,
@@ -21,6 +22,7 @@ interface CalorieTrackerProps {
   goals: UserGoals;
   onAddFood: (entry: FoodEntry) => void;
   onDeleteFood: (id: string) => void;
+  onNavigateToGoals: () => void;
 }
 
 const MEAL_CATEGORIES: MealCategory[] = [
@@ -37,6 +39,7 @@ export default function CalorieTracker({
   goals,
   onAddFood,
   onDeleteFood,
+  onNavigateToGoals,
 }: CalorieTrackerProps) {
   const [logTab, setLogTab] = useState<LogTab>("search");
   const [meal, setMeal] = useState<MealCategory>("Lunch");
@@ -61,13 +64,18 @@ export default function CalorieTracker({
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
 
+  const hasEntries = foodEntries.length > 0;
   const totalCalories = foodEntries.reduce((s, f) => s + f.calories, 0);
   const totalProtein = foodEntries.reduce((s, f) => s + f.protein, 0);
   const totalCarbs = foodEntries.reduce((s, f) => s + f.carbs, 0);
   const totalFat = foodEntries.reduce((s, f) => s + f.fat, 0);
 
-  const remaining = goals.calories - totalCalories;
-  const pct = Math.min(100, (totalCalories / Math.max(1, goals.calories)) * 100);
+  const remaining =
+    goals.calories !== null ? goals.calories - totalCalories : null;
+  const pct =
+    goals.calories && goals.calories > 0
+      ? Math.min(100, (totalCalories / goals.calories) * 100)
+      : 0;
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,37 +187,56 @@ export default function CalorieTracker({
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-bold text-white">
-                {totalCalories.toLocaleString()}
+                {hasEntries ? totalCalories.toLocaleString() : "—"}
               </span>
               <span className="text-sm text-zinc-400">
-                / {goals.calories.toLocaleString()} kcal
+                {goals.calories !== null
+                  ? `/ ${goals.calories.toLocaleString()} kcal`
+                  : hasEntries
+                  ? "kcal logged"
+                  : "No meals logged yet"}
               </span>
             </div>
           </div>
 
           <div className="text-right">
-            <p className="text-xs text-zinc-400">
-              {remaining >= 0 ? "Remaining Budget" : "Over Daily Target"}
-            </p>
-            <p
-              className={`text-xl font-bold ${
-                remaining >= 0 ? "text-emerald-400" : "text-rose-400"
-              }`}
-            >
-              {Math.abs(remaining).toLocaleString()} kcal
-            </p>
+            {remaining !== null ? (
+              <>
+                <p className="text-xs text-zinc-400">
+                  {remaining >= 0 ? "Remaining Budget" : "Over Daily Target"}
+                </p>
+                <p
+                  className={`text-xl font-bold ${
+                    remaining >= 0 ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                >
+                  {Math.abs(remaining).toLocaleString()} kcal
+                </p>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onNavigateToGoals}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
+              >
+                <Target className="h-3.5 w-3.5" />
+                Set Calorie Goal
+              </button>
+            )}
           </div>
         </div>
 
         <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              remaining < 0
-                ? "bg-gradient-to-r from-orange-500 to-rose-500"
-                : "bg-gradient-to-r from-amber-400 to-orange-500"
-            }`}
-            style={{ width: `${pct}%` }}
-          />
+          {goals.calories !== null && hasEntries && (
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                remaining !== null && remaining < 0
+                  ? "bg-gradient-to-r from-orange-500 to-rose-500"
+                  : "bg-gradient-to-r from-amber-400 to-orange-500"
+              }`}
+              style={{ width: `${pct}%` }}
+            />
+          )}
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -240,17 +267,24 @@ export default function CalorieTracker({
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-400">{macro.label}</span>
                 <span className="font-semibold text-white">
-                  {macro.val}g{" "}
-                  <span className="font-normal text-zinc-500">/ {macro.goal}g</span>
+                  {hasEntries ? `${macro.val}g` : "—"}
+                  {macro.goal !== null && (
+                    <span className="font-normal text-zinc-500">
+                      {" "}
+                      / {macro.goal}g
+                    </span>
+                  )}
                 </span>
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className={`h-full rounded-full ${macro.bar} transition-all`}
-                  style={{
-                    width: `${Math.min(100, (macro.val / Math.max(1, macro.goal)) * 100)}%`,
-                  }}
-                />
+                {macro.goal && macro.goal > 0 && hasEntries ? (
+                  <div
+                    className={`h-full rounded-full ${macro.bar} transition-all`}
+                    style={{
+                      width: `${Math.min(100, (macro.val / macro.goal) * 100)}%`,
+                    }}
+                  />
+                ) : null}
               </div>
             </div>
           ))}
@@ -589,7 +623,9 @@ export default function CalorieTracker({
                 className="flex w-full items-center justify-between rounded-xl border border-zinc-800/70 bg-zinc-950/60 px-3 py-2 text-left transition hover:border-orange-500/40 hover:bg-zinc-900"
               >
                 <div>
-                  <p className="text-xs font-medium text-zinc-100">{preset.name}</p>
+                  <p className="text-xs font-medium text-zinc-100">
+                    {preset.name}
+                  </p>
                   <p className="text-[11px] text-zinc-500">
                     {preset.meal} · P {preset.protein}g · C {preset.carbs}g · F{" "}
                     {preset.fat}g
@@ -618,7 +654,7 @@ export default function CalorieTracker({
               <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2.5">
                 <h4 className="text-sm font-semibold text-white">{category}</h4>
                 <span className="text-xs font-semibold text-orange-400">
-                  {mealCals.toLocaleString()} kcal
+                  {items.length > 0 ? `${mealCals.toLocaleString()} kcal` : "—"}
                 </span>
               </div>
 

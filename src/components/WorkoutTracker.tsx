@@ -71,15 +71,15 @@ export default function WorkoutTracker({
     const created: WorkoutLog = {
       title: tpl.name,
       notes: "",
-      durationMinutes: tpl.estimatedMinutes,
+      durationMinutes: 0,
       exercises: tpl.exercises.map((ex) => ({
         id: generateId(),
         name: ex.name,
         muscleGroup: ex.muscleGroup,
-        sets: ex.defaultSets.map((s) => ({
+        sets: ex.defaultSets.map(() => ({
           id: generateId(),
-          weight: s.weight,
-          reps: s.reps,
+          weight: 0,
+          reps: 0,
           completed: false,
         })),
       })),
@@ -89,9 +89,9 @@ export default function WorkoutTracker({
 
   const startBlankWorkout = () => {
     onChangeWorkout({
-      title: "Custom Workout",
+      title: "",
       notes: "",
-      durationMinutes: 45,
+      durationMinutes: 0,
       exercises: [],
     });
   };
@@ -105,11 +105,7 @@ export default function WorkoutTracker({
       id: generateId(),
       name: trimmed,
       muscleGroup: newMuscleGroup,
-      sets: [
-        { id: generateId(), weight: 20, reps: 10, completed: false },
-        { id: generateId(), weight: 20, reps: 10, completed: false },
-        { id: generateId(), weight: 20, reps: 10, completed: false },
-      ],
+      sets: [{ id: generateId(), weight: 0, reps: 0, completed: false }],
     };
 
     onChangeWorkout({
@@ -140,8 +136,8 @@ export default function WorkoutTracker({
             ...ex.sets,
             {
               id: generateId(),
-              weight: lastSet ? lastSet.weight : 20,
-              reps: lastSet ? lastSet.reps : 10,
+              weight: lastSet ? lastSet.weight : 0,
+              reps: lastSet ? lastSet.reps : 0,
               completed: false,
             },
           ],
@@ -285,10 +281,11 @@ export default function WorkoutTracker({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-white">
-                Start Today&apos;s Workout
+                No Workout Logged Yet
               </h2>
               <p className="text-xs text-zinc-400">
-                Choose a split template or build a custom session from scratch.
+                Start a blank session or load an exercise structure below—weights
+                and reps stay blank until you enter them.
               </p>
             </div>
             <button
@@ -297,7 +294,7 @@ export default function WorkoutTracker({
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
             >
               <Plus className="h-4 w-4" />
-              Blank Workout
+              Start Blank Workout
             </button>
           </div>
 
@@ -311,17 +308,22 @@ export default function WorkoutTracker({
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                       <Dumbbell className="h-3 w-3" />
-                      {tpl.estimatedMinutes} min
+                      Split Template
                     </span>
                     <span className="text-xs text-zinc-500">
                       {tpl.exercises.length} exercises
                     </span>
                   </div>
-                  <h3 className="mt-3 text-base font-bold text-white">{tpl.name}</h3>
+                  <h3 className="mt-3 text-base font-bold text-white">
+                    {tpl.name}
+                  </h3>
                   <p className="mt-0.5 text-xs text-zinc-400">{tpl.focus}</p>
                   <ul className="mt-3 space-y-1 text-xs text-zinc-300">
                     {tpl.exercises.map((ex) => (
-                      <li key={ex.name} className="flex items-center justify-between">
+                      <li
+                        key={ex.name}
+                        className="flex items-center justify-between"
+                      >
                         <span>{ex.name}</span>
                         <span className="text-zinc-500">
                           {ex.defaultSets.length} sets
@@ -336,7 +338,7 @@ export default function WorkoutTracker({
                   onClick={() => startFromTemplate(tpl)}
                   className="mt-4 w-full rounded-xl bg-zinc-800 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 hover:text-zinc-950"
                 >
-                  Load {tpl.name}
+                  Use {tpl.name}
                 </button>
               </div>
             ))}
@@ -373,13 +375,15 @@ export default function WorkoutTracker({
                 <div className="rounded-xl bg-zinc-950 px-3.5 py-2 text-center">
                   <p className="text-[11px] text-zinc-500">Sets</p>
                   <p className="text-sm font-bold text-emerald-400">
-                    {completedSets}/{totalSets}
+                    {totalSets > 0 ? `${completedSets}/${totalSets}` : "—"}
                   </p>
                 </div>
                 <div className="rounded-xl bg-zinc-950 px-3.5 py-2 text-center">
                   <p className="text-[11px] text-zinc-500">Volume</p>
                   <p className="text-sm font-bold text-white">
-                    {totalVolume.toLocaleString()} {weightUnit}
+                    {totalVolume > 0
+                      ? `${totalVolume.toLocaleString()} ${weightUnit}`
+                      : "—"}
                   </p>
                 </div>
                 <div className="rounded-xl bg-zinc-950 px-3 py-1.5 text-center">
@@ -390,11 +394,15 @@ export default function WorkoutTracker({
                     type="number"
                     min={0}
                     max={300}
-                    value={workout.durationMinutes}
+                    value={workout.durationMinutes || ""}
+                    placeholder="—"
                     onChange={(e) =>
                       onChangeWorkout({
                         ...workout,
-                        durationMinutes: Math.max(0, Number(e.target.value) || 0),
+                        durationMinutes: Math.max(
+                          0,
+                          Number(e.target.value) || 0
+                        ),
                       })
                     }
                     className="w-16 bg-transparent text-center text-sm font-bold text-white outline-none"
@@ -443,7 +451,9 @@ export default function WorkoutTracker({
                     <thead>
                       <tr className="border-b border-zinc-800 text-zinc-500">
                         <th className="pb-2 font-medium">Set</th>
-                        <th className="pb-2 font-medium">Weight ({weightUnit})</th>
+                        <th className="pb-2 font-medium">
+                          Weight ({weightUnit})
+                        </th>
                         <th className="pb-2 font-medium">Reps</th>
                         <th className="pb-2 text-center font-medium">Done</th>
                         <th className="pb-2 text-right font-medium" />
@@ -463,10 +473,14 @@ export default function WorkoutTracker({
                               type="number"
                               step="0.5"
                               min={0}
-                              value={s.weight}
+                              value={s.weight === 0 ? "" : s.weight}
+                              placeholder="0"
                               onChange={(e) =>
                                 updateSet(exercise.id, s.id, {
-                                  weight: Math.max(0, Number(e.target.value) || 0),
+                                  weight: Math.max(
+                                    0,
+                                    Number(e.target.value) || 0
+                                  ),
                                 })
                               }
                               className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-sm font-medium text-white outline-none focus:border-emerald-500"
@@ -476,10 +490,14 @@ export default function WorkoutTracker({
                             <input
                               type="number"
                               min={0}
-                              value={s.reps}
+                              value={s.reps === 0 ? "" : s.reps}
+                              placeholder="0"
                               onChange={(e) =>
                                 updateSet(exercise.id, s.id, {
-                                  reps: Math.max(0, Number(e.target.value) || 0),
+                                  reps: Math.max(
+                                    0,
+                                    Number(e.target.value) || 0
+                                  ),
                                 })
                               }
                               className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-sm font-medium text-white outline-none focus:border-emerald-500"
@@ -544,7 +562,7 @@ export default function WorkoutTracker({
               type="text"
               value={newExerciseName}
               onChange={(e) => setNewExerciseName(e.target.value)}
-              placeholder="Add exercise (e.g. Bulgarian Split Squat)..."
+              placeholder="Add exercise (e.g. Barbell Bench Press)..."
               className="min-w-[200px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500"
             />
             <select

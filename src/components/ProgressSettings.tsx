@@ -6,7 +6,6 @@ import {
   RotateCcw,
   Scale,
   Settings,
-  Sparkles,
   Target,
   Upload,
 } from "lucide-react";
@@ -16,12 +15,45 @@ import { formatShortDate } from "@/lib/date";
 interface ProgressSettingsProps {
   state: TrackerState;
   selectedDate: string;
-  currentBodyWeight?: number;
-  onSaveBodyWeight: (weight: number | undefined) => void;
+  currentBodyWeight?: number | null;
+  onSaveBodyWeight: (weight: number | null) => void;
   onUpdateGoals: (goals: UserGoals) => void;
   onImportState: (next: TrackerState) => void;
-  onLoadDemo: () => void;
   onResetAll: () => void;
+}
+
+interface GoalDraft {
+  calories: string;
+  protein: string;
+  carbs: string;
+  fat: string;
+  waterMl: string;
+  weeklyWorkouts: string;
+  targetWeight: string;
+  weightUnit: WeightUnit;
+}
+
+function goalsToDraft(goals: UserGoals): GoalDraft {
+  return {
+    calories: goals.calories !== null ? String(goals.calories) : "",
+    protein: goals.protein !== null ? String(goals.protein) : "",
+    carbs: goals.carbs !== null ? String(goals.carbs) : "",
+    fat: goals.fat !== null ? String(goals.fat) : "",
+    waterMl: goals.waterMl !== null ? String(goals.waterMl) : "",
+    weeklyWorkouts:
+      goals.weeklyWorkouts !== null ? String(goals.weeklyWorkouts) : "",
+    targetWeight:
+      goals.targetWeight !== null ? String(goals.targetWeight) : "",
+    weightUnit: goals.weightUnit,
+  };
+}
+
+function parseOptionalPositive(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  if (Number.isNaN(n) || n <= 0) return null;
+  return n;
 }
 
 export default function ProgressSettings({
@@ -31,57 +63,62 @@ export default function ProgressSettings({
   onSaveBodyWeight,
   onUpdateGoals,
   onImportState,
-  onLoadDemo,
   onResetAll,
 }: ProgressSettingsProps) {
   const [weightInput, setWeightInput] = useState(
-    currentBodyWeight !== undefined ? String(currentBodyWeight) : ""
+    typeof currentBodyWeight === "number" && currentBodyWeight > 0
+      ? String(currentBodyWeight)
+      : ""
   );
-  const [goalForm, setGoalForm] = useState<UserGoals>(state.goals);
+  const [goalForm, setGoalForm] = useState<GoalDraft>(() =>
+    goalsToDraft(state.goals)
+  );
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync weight input if user switches dates
   React.useEffect(() => {
     setWeightInput(
-      currentBodyWeight !== undefined ? String(currentBodyWeight) : ""
+      typeof currentBodyWeight === "number" && currentBodyWeight > 0
+        ? String(currentBodyWeight)
+        : ""
     );
   }, [currentBodyWeight, selectedDate]);
 
   React.useEffect(() => {
-    setGoalForm(state.goals);
+    setGoalForm(goalsToDraft(state.goals));
   }, [state.goals]);
 
   const weightEntries = Object.values(state.days)
-    .filter((d) => typeof d.bodyWeight === "number" && d.bodyWeight > 0)
+    .filter(
+      (d): d is typeof d & { bodyWeight: number } =>
+        typeof d.bodyWeight === "number" && d.bodyWeight > 0
+    )
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-14);
 
   const handleWeightSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const num = Number(weightInput);
-    if (!weightInput.trim() || Number.isNaN(num) || num <= 0) {
-      onSaveBodyWeight(undefined);
-      return;
-    }
-    onSaveBodyWeight(Math.round(num * 10) / 10);
-    setSavedNotice("Body weight logged!");
+    const num = parseOptionalPositive(weightInput);
+    onSaveBodyWeight(num !== null ? Math.round(num * 10) / 10 : null);
+    setSavedNotice(num !== null ? "Body weight logged!" : "Body weight cleared.");
     window.setTimeout(() => setSavedNotice(null), 2500);
   };
 
   const handleGoalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const weekly = parseOptionalPositive(goalForm.weeklyWorkouts);
     onUpdateGoals({
-      ...goalForm,
-      calories: Math.max(500, Number(goalForm.calories) || 2000),
-      protein: Math.max(10, Number(goalForm.protein) || 150),
-      carbs: Math.max(10, Number(goalForm.carbs) || 250),
-      fat: Math.max(10, Number(goalForm.fat) || 70),
-      waterMl: Math.max(500, Number(goalForm.waterMl) || 3000),
-      weeklyWorkouts: Math.max(1, Math.min(7, Number(goalForm.weeklyWorkouts) || 4)),
-      targetWeight: Math.max(20, Number(goalForm.targetWeight) || 74),
+      calories: parseOptionalPositive(goalForm.calories),
+      protein: parseOptionalPositive(goalForm.protein),
+      carbs: parseOptionalPositive(goalForm.carbs),
+      fat: parseOptionalPositive(goalForm.fat),
+      waterMl: parseOptionalPositive(goalForm.waterMl),
+      weeklyWorkouts:
+        weekly !== null ? Math.max(1, Math.min(7, Math.round(weekly))) : null,
+      targetWeight: parseOptionalPositive(goalForm.targetWeight),
+      weightUnit: goalForm.weightUnit,
     });
-    setSavedNotice("Goals updated!");
+    setSavedNotice("Targets saved!");
     window.setTimeout(() => setSavedNotice(null), 2500);
   };
 
@@ -118,15 +155,13 @@ export default function ProgressSettings({
     e.target.value = "";
   };
 
-  // Compute SVG polyline points for weight trend
-  const minW =
-    weightEntries.length > 0
-      ? Math.min(...weightEntries.map((d) => d.bodyWeight ?? 0), state.goals.targetWeight) - 1
-      : 60;
-  const maxW =
-    weightEntries.length > 0
-      ? Math.max(...weightEntries.map((d) => d.bodyWeight ?? 0), state.goals.targetWeight) + 1
-      : 90;
+  const targetW = state.goals.targetWeight;
+  const allPlotValues = [
+    ...weightEntries.map((d) => d.bodyWeight),
+    ...(targetW !== null ? [targetW] : []),
+  ];
+  const minW = allPlotValues.length > 0 ? Math.min(...allPlotValues) - 1 : 60;
+  const maxW = allPlotValues.length > 0 ? Math.max(...allPlotValues) + 1 : 90;
   const wRange = Math.max(1, maxW - minW);
 
   const svgWidth = 500;
@@ -140,7 +175,7 @@ export default function ProgressSettings({
       const y =
         svgHeight -
         16 -
-        (((entry.bodyWeight ?? minW) - minW) / wRange) * (svgHeight - 32);
+        ((entry.bodyWeight - minW) / wRange) * (svgHeight - 32);
       return `${x},${y}`;
     })
     .join(" ");
@@ -161,7 +196,7 @@ export default function ProgressSettings({
             <span>Body Weight Log</span>
           </div>
           <p className="mt-1 text-xs text-zinc-400">
-            Record your morning weigh-in for {formatShortDate(selectedDate)}.
+            Record your weigh-in for {formatShortDate(selectedDate)}.
           </p>
 
           <form onSubmit={handleWeightSubmit} className="mt-4 flex gap-2">
@@ -173,7 +208,7 @@ export default function ProgressSettings({
                 max={300}
                 value={weightInput}
                 onChange={(e) => setWeightInput(e.target.value)}
-                placeholder={`Weight (${state.goals.weightUnit})`}
+                placeholder={`Enter weight (${state.goals.weightUnit})`}
                 className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm font-medium text-white outline-none focus:border-violet-500"
               />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">
@@ -193,14 +228,18 @@ export default function ProgressSettings({
               <p className="text-[11px] text-zinc-500">Latest Weigh-In</p>
               <p className="mt-0.5 text-lg font-bold text-white">
                 {weightEntries.length > 0
-                  ? `${weightEntries[weightEntries.length - 1].bodyWeight} ${state.goals.weightUnit}`
+                  ? `${weightEntries[weightEntries.length - 1].bodyWeight} ${
+                      state.goals.weightUnit
+                    }`
                   : "—"}
               </p>
             </div>
             <div className="rounded-xl bg-zinc-950/70 p-3">
               <p className="text-[11px] text-zinc-500">Target Weight</p>
               <p className="mt-0.5 text-lg font-bold text-violet-400">
-                {state.goals.targetWeight} {state.goals.weightUnit}
+                {targetW !== null
+                  ? `${targetW} ${state.goals.weightUnit}`
+                  : "—"}
               </p>
             </div>
           </div>
@@ -213,13 +252,19 @@ export default function ProgressSettings({
               Body Weight Trend
             </h3>
             <span className="text-xs text-zinc-400">
-              Last {weightEntries.length} weigh-ins
+              {weightEntries.length > 0
+                ? `${weightEntries.length} weigh-in${
+                    weightEntries.length === 1 ? "" : "s"
+                  }`
+                : "No entries yet"}
             </span>
           </div>
 
           {weightEntries.length < 2 ? (
             <div className="flex h-40 items-center justify-center text-xs text-zinc-500">
-              Log at least 2 days of body weight to visualize your trend line.
+              {weightEntries.length === 0
+                ? "No weigh-ins recorded yet. Log your weight on at least 2 days to see your trend line."
+                : "Log 1 more day of body weight to draw your trend line."}
             </div>
           ) : (
             <div className="mt-4">
@@ -227,26 +272,25 @@ export default function ProgressSettings({
                 viewBox={`0 0 ${svgWidth} ${svgHeight}`}
                 className="h-36 w-full overflow-visible"
               >
-                {/* Target Weight Dashed Line */}
-                <line
-                  x1={0}
-                  x2={svgWidth}
-                  y1={
-                    svgHeight -
-                    16 -
-                    ((state.goals.targetWeight - minW) / wRange) *
-                      (svgHeight - 32)
-                  }
-                  y2={
-                    svgHeight -
-                    16 -
-                    ((state.goals.targetWeight - minW) / wRange) *
-                      (svgHeight - 32)
-                  }
-                  stroke="#8b5cf6"
-                  strokeDasharray="4 4"
-                  strokeOpacity={0.45}
-                />
+                {targetW !== null && (
+                  <line
+                    x1={0}
+                    x2={svgWidth}
+                    y1={
+                      svgHeight -
+                      16 -
+                      ((targetW - minW) / wRange) * (svgHeight - 32)
+                    }
+                    y2={
+                      svgHeight -
+                      16 -
+                      ((targetW - minW) / wRange) * (svgHeight - 32)
+                    }
+                    stroke="#8b5cf6"
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.45}
+                  />
+                )}
                 <polyline
                   fill="none"
                   stroke="#a78bfa"
@@ -261,8 +305,7 @@ export default function ProgressSettings({
                   const y =
                     svgHeight -
                     16 -
-                    (((entry.bodyWeight ?? minW) - minW) / wRange) *
-                      (svgHeight - 32);
+                    ((entry.bodyWeight - minW) / wRange) * (svgHeight - 32);
                   return (
                     <circle
                       key={entry.date}
@@ -292,18 +335,24 @@ export default function ProgressSettings({
         onSubmit={handleGoalSubmit}
         className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5"
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Target className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold text-white">
-              Daily & Weekly Targets
-            </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-emerald-400" />
+              <h3 className="text-sm font-semibold text-white">
+                Personal Daily &amp; Weekly Targets
+              </h3>
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Leave any field blank to keep it unset. Progress rings activate
+              once you set targets.
+            </p>
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+            className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
           >
-            Save Goals
+            Save Targets
           </button>
         </div>
 
@@ -314,9 +363,11 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              min={1}
               value={goalForm.calories}
+              placeholder="Not set (e.g. 2200)"
               onChange={(e) =>
-                setGoalForm({ ...goalForm, calories: Number(e.target.value) })
+                setGoalForm({ ...goalForm, calories: e.target.value })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
             />
@@ -327,9 +378,11 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              min={1}
               value={goalForm.protein}
+              placeholder="Not set (e.g. 160)"
               onChange={(e) =>
-                setGoalForm({ ...goalForm, protein: Number(e.target.value) })
+                setGoalForm({ ...goalForm, protein: e.target.value })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
             />
@@ -340,9 +393,11 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              min={1}
               value={goalForm.carbs}
+              placeholder="Not set (e.g. 240)"
               onChange={(e) =>
-                setGoalForm({ ...goalForm, carbs: Number(e.target.value) })
+                setGoalForm({ ...goalForm, carbs: e.target.value })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
             />
@@ -353,9 +408,11 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              min={1}
               value={goalForm.fat}
+              placeholder="Not set (e.g. 70)"
               onChange={(e) =>
-                setGoalForm({ ...goalForm, fat: Number(e.target.value) })
+                setGoalForm({ ...goalForm, fat: e.target.value })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
             />
@@ -367,9 +424,11 @@ export default function ProgressSettings({
             <input
               type="number"
               step={100}
+              min={100}
               value={goalForm.waterMl}
+              placeholder="Not set (e.g. 3000)"
               onChange={(e) =>
-                setGoalForm({ ...goalForm, waterMl: Number(e.target.value) })
+                setGoalForm({ ...goalForm, waterMl: e.target.value })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-cyan-500"
             />
@@ -383,10 +442,11 @@ export default function ProgressSettings({
               min={1}
               max={7}
               value={goalForm.weeklyWorkouts}
+              placeholder="Not set (1–7)"
               onChange={(e) =>
                 setGoalForm({
                   ...goalForm,
-                  weeklyWorkouts: Number(e.target.value),
+                  weeklyWorkouts: e.target.value,
                 })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
@@ -399,11 +459,13 @@ export default function ProgressSettings({
             <input
               type="number"
               step="0.5"
+              min={1}
               value={goalForm.targetWeight}
+              placeholder={`Not set (${goalForm.weightUnit})`}
               onChange={(e) =>
                 setGoalForm({
                   ...goalForm,
-                  targetWeight: Number(e.target.value),
+                  targetWeight: e.target.value,
                 })
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
@@ -435,12 +497,12 @@ export default function ProgressSettings({
         <div className="flex items-center gap-2">
           <Settings className="h-4 w-4 text-zinc-400" />
           <h3 className="text-sm font-semibold text-white">
-            Data & Backup (Stored Locally in Browser)
+            Data Backup &amp; Reset
           </h3>
         </div>
         <p className="mt-1 text-xs text-zinc-400">
-          Export your workout, calorie, and hydration history as JSON anytime, or
-          restore from a previous backup.
+          Export your history as JSON anytime, restore from a backup, or clear
+          everything back to the fresh welcome screen.
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2.5">
@@ -471,20 +533,11 @@ export default function ProgressSettings({
 
           <button
             type="button"
-            onClick={onLoadDemo}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-300 transition hover:bg-violet-500/20"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Load 7-Day Demo Data
-          </button>
-
-          <button
-            type="button"
             onClick={onResetAll}
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset All Data
+            Clear All Data &amp; Targets
           </button>
         </div>
       </div>

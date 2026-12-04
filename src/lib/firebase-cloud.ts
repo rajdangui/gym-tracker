@@ -1,5 +1,5 @@
 import type { DayLog, TrackerState } from "@/types/tracker";
-import { DEFAULT_GOALS } from "./storage";
+import { EMPTY_GOALS, hasAnyTrackerData } from "./storage";
 
 const AUTH_STORAGE_KEY = "ironpulse_firebase_auth_v1";
 
@@ -267,7 +267,7 @@ export async function pullCloudState(
   const parsed = JSON.parse(rawState) as Partial<TrackerState>;
   return {
     state: {
-      goals: { ...DEFAULT_GOALS, ...(parsed.goals ?? {}) },
+      goals: { ...EMPTY_GOALS, ...(parsed.goals ?? {}) },
       days: parsed.days ?? {},
     },
     updatedAtMs,
@@ -309,10 +309,9 @@ export async function pushCloudState(
 
 export function mergeCloudAndLocalStates(
   cloud: TrackerState,
-  local: TrackerState,
-  localIsUntouchedDemo: boolean
+  local: TrackerState
 ): TrackerState {
-  if (localIsUntouchedDemo) {
+  if (!hasAnyTrackerData(local)) {
     return cloud;
   }
 
@@ -341,7 +340,16 @@ export function mergeCloudAndLocalStates(
   }
 
   return {
-    goals: cloud.goals,
+    goals: {
+      calories: cloud.goals.calories ?? local.goals.calories,
+      protein: cloud.goals.protein ?? local.goals.protein,
+      carbs: cloud.goals.carbs ?? local.goals.carbs,
+      fat: cloud.goals.fat ?? local.goals.fat,
+      waterMl: cloud.goals.waterMl ?? local.goals.waterMl,
+      weeklyWorkouts: cloud.goals.weeklyWorkouts ?? local.goals.weeklyWorkouts,
+      targetWeight: cloud.goals.targetWeight ?? local.goals.targetWeight,
+      weightUnit: cloud.goals.weightUnit || local.goals.weightUnit,
+    },
     days: mergedDays,
   };
 }

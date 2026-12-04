@@ -1,4 +1,4 @@
-const CACHE_NAME = "ironpulse-pwa-v1";
+const CACHE_NAME = "ironpulse-pwa-v2";
 const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

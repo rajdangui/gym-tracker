@@ -1,28 +1,17 @@
 import type { DayLog, TrackerState, UserGoals } from "@/types/tracker";
-import { createDemoState } from "./presets";
 import { getTodayKey, shiftDateKey } from "./date";
 
-export const STORAGE_KEY = "ironpulse_gym_tracker_v1";
-export const DEMO_FLAG_KEY = "ironpulse_is_demo_v1";
+// v2 key ensures any previously auto-seeded demo data is ignored and starts completely empty
+export const STORAGE_KEY = "ironpulse_gym_tracker_v2";
 
-export function isLocalDemoUntouched(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.localStorage.getItem(DEMO_FLAG_KEY) === "true";
-}
-
-export function markLocalAsUserEdited(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(DEMO_FLAG_KEY, "false");
-}
-
-export const DEFAULT_GOALS: UserGoals = {
-  calories: 2400,
-  protein: 165,
-  carbs: 260,
-  fat: 75,
-  waterMl: 3000,
-  weeklyWorkouts: 4,
-  targetWeight: 74,
+export const EMPTY_GOALS: UserGoals = {
+  calories: null,
+  protein: null,
+  carbs: null,
+  fat: null,
+  waterMl: null,
+  weeklyWorkouts: null,
+  targetWeight: null,
   weightUnit: "kg",
 };
 
@@ -32,28 +21,33 @@ export function createEmptyDay(date: string): DayLog {
     workout: null,
     waterEntries: [],
     foodEntries: [],
+    bodyWeight: null,
+  };
+}
+
+export function createEmptyState(): TrackerState {
+  return {
+    goals: { ...EMPTY_GOALS },
+    days: {},
   };
 }
 
 export function loadTrackerState(): TrackerState {
   if (typeof window === "undefined") {
-    return { goals: DEFAULT_GOALS, days: {} };
+    return createEmptyState();
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const demo = createDemoState(DEFAULT_GOALS);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
-      window.localStorage.setItem(DEMO_FLAG_KEY, "true");
-      return demo;
+      return createEmptyState();
     }
     const parsed = JSON.parse(raw) as Partial<TrackerState>;
     return {
-      goals: { ...DEFAULT_GOALS, ...(parsed.goals ?? {}) },
+      goals: { ...EMPTY_GOALS, ...(parsed.goals ?? {}) },
       days: parsed.days ?? {},
     };
   } catch {
-    return createDemoState(DEFAULT_GOALS);
+    return createEmptyState();
   }
 }
 
@@ -64,6 +58,32 @@ export function saveTrackerState(state: TrackerState): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function hasAnyGoalsSet(goals: UserGoals): boolean {
+  return (
+    goals.calories !== null ||
+    goals.protein !== null ||
+    goals.carbs !== null ||
+    goals.fat !== null ||
+    goals.waterMl !== null ||
+    goals.weeklyWorkouts !== null ||
+    goals.targetWeight !== null
+  );
+}
+
+export function hasAnyLoggedActivity(days: Record<string, DayLog>): boolean {
+  return Object.values(days).some(
+    (day) =>
+      day.workout !== null ||
+      day.waterEntries.length > 0 ||
+      day.foodEntries.length > 0 ||
+      (typeof day.bodyWeight === "number" && day.bodyWeight > 0)
+  );
+}
+
+export function hasAnyTrackerData(state: TrackerState): boolean {
+  return hasAnyGoalsSet(state.goals) || hasAnyLoggedActivity(state.days);
 }
 
 export function getDayTotals(day: DayLog | undefined) {
@@ -112,7 +132,7 @@ export function getDayTotals(day: DayLog | undefined) {
     completedSets,
     totalSets,
     totalVolume: Math.round(totalVolume),
-    hasWorkout: exerciseCount > 0,
+    hasWorkout: day?.workout !== null && day?.workout !== undefined,
   };
 }
 
@@ -124,12 +144,14 @@ export function computeActiveStreak(days: Record<string, DayLog>): number {
     const day = days[cursor];
     const totals = getDayTotals(day);
     const hasActivity =
-      totals.hasWorkout || totals.waterMl > 0 || totals.calories > 0;
+      totals.hasWorkout ||
+      totals.waterMl > 0 ||
+      totals.calories > 0 ||
+      (typeof day?.bodyWeight === "number" && day.bodyWeight > 0);
     if (hasActivity) {
       streak += 1;
       cursor = shiftDateKey(cursor, -1);
     } else if (i === 0) {
-      // Allow today to still be in progress if yesterday had activity
       cursor = shiftDateKey(cursor, -1);
     } else {
       break;

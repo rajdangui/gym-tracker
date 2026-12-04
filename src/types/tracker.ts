@@ -56,17 +56,17 @@ export interface DayLog {
   workout: WorkoutLog | null;
   waterEntries: WaterEntry[];
   foodEntries: FoodEntry[];
-  bodyWeight?: number;
+  bodyWeight?: number | null;
 }
 
 export interface UserGoals {
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  waterMl: number;
-  weeklyWorkouts: number;
-  targetWeight: number;
+  calories: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+  waterMl: number | null;
+  weeklyWorkouts: number | null;
+  targetWeight: number | null;
   weightUnit: WeightUnit;
 }
 
