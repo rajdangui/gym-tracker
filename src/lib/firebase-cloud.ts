@@ -172,6 +172,75 @@ export async function signInWithEmail(
   return session;
 }
 
+const FIREBASE_AUTH_DOMAIN = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "";
+const FIREBASE_APP_ID = process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "";
+const FIREBASE_JS_CDN = "https://www.gstatic.com/firebasejs/11.0.2/";
+
+function formatGoogleError(code: string): string {
+  if (code.includes("popup-closed-by-user") || code.includes("cancelled-popup-request")) {
+    return "Google sign-in was cancelled.";
+  }
+  if (code.includes("popup-blocked")) {
+    return "Your browser blocked the Google sign-in popup. Allow popups and try again.";
+  }
+  if (code.includes("unauthorized-domain")) {
+    return "This domain isn't authorized for Google sign-in yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.";
+  }
+  if (code.includes("operation-not-allowed")) {
+    return "Google sign-in isn't enabled in Firebase Authentication yet.";
+  }
+  return "Google sign-in failed. Please try again.";
+}
+
+// Loads the Firebase Web SDK from Google's CDN at click time (no npm dependency).
+export async function signInWithGoogle(): Promise<CloudAuthSession> {
+  if (!isFirebaseConfigured() || !FIREBASE_AUTH_DOMAIN) {
+    throw new Error("Firebase is not configured in environment variables.");
+  }
+
+  try {
+    const appUrl = `${FIREBASE_JS_CDN}firebase-app.js`;
+    const authUrl = `${FIREBASE_JS_CDN}firebase-auth.js`;
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    const appMod: any = await import(/* webpackIgnore: true */ appUrl);
+    const authMod: any = await import(/* webpackIgnore: true */ authUrl);
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+
+    const app = appMod.getApps().length
+      ? appMod.getApp()
+      : appMod.initializeApp({
+          apiKey: FIREBASE_API_KEY,
+          authDomain: FIREBASE_AUTH_DOMAIN,
+          projectId: FIREBASE_PROJECT_ID,
+          appId: FIREBASE_APP_ID,
+        });
+    const auth = authMod.getAuth(app);
+    const provider = new authMod.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    const result = await authMod.signInWithPopup(auth, provider);
+    const user = result.user;
+    const idToken: string = await user.getIdToken();
+
+    const session: CloudAuthSession = {
+      uid: user.uid,
+      email: user.email || "",
+      displayName: user.displayName || undefined,
+      idToken,
+      refreshToken: user.refreshToken,
+      expiresAtMs: Date.now() + 3500 * 1000,
+    };
+    saveSession(session);
+    return session;
+  } catch (err) {
+    const code =
+      (err as { code?: string; message?: string })?.code ||
+      (err as { message?: string })?.message ||
+      "";
+    throw new Error(formatGoogleError(String(code)));
+  }
+}
+
 export async function sendPasswordReset(email: string): Promise<void> {
   if (!isFirebaseConfigured()) {
     throw new Error("Firebase is not configured.");
