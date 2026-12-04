@@ -166,92 +166,107 @@ export default function ProgressSettings({
 
   const svgWidth = 500;
   const svgHeight = 140;
-  const points = weightEntries
-    .map((entry, idx) => {
-      const x =
-        weightEntries.length === 1
-          ? svgWidth / 2
-          : (idx / (weightEntries.length - 1)) * (svgWidth - 32) + 16;
-      const y =
-        svgHeight -
-        16 -
-        ((entry.bodyWeight - minW) / wRange) * (svgHeight - 32);
-      return `${x},${y}`;
-    })
-    .join(" ");
+  const coords = weightEntries.map((entry, idx) => {
+    const x =
+      weightEntries.length === 1
+        ? svgWidth / 2
+        : (idx / (weightEntries.length - 1)) * (svgWidth - 32) + 16;
+    const y =
+      svgHeight -
+      16 -
+      ((entry.bodyWeight - minW) / wRange) * (svgHeight - 32);
+    return { x, y, date: entry.date };
+  });
+  const points = coords.map((c) => `${c.x},${c.y}`).join(" ");
+  const areaPoints =
+    coords.length >= 2
+      ? `${coords[0].x},${svgHeight} ${points} ${coords[coords.length - 1].x},${svgHeight}`
+      : "";
 
   return (
     <div className="space-y-6">
       {savedNotice && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300">
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-semibold text-emerald-300 shadow-lg shadow-emerald-500/10">
           {savedNotice}
         </div>
       )}
 
       {/* Body Weight Tracker */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-5">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-400">
-            <Scale className="h-4 w-4" />
-            <span>Body Weight Log</span>
-          </div>
-          <p className="mt-1 text-xs text-zinc-400">
-            Record your weigh-in for {formatShortDate(selectedDate)}.
-          </p>
-
-          <form onSubmit={handleWeightSubmit} className="mt-4 flex gap-2">
-            <div className="relative flex-1">
-              <input
-                type="number"
-                step="0.1"
-                min={20}
-                max={300}
-                value={weightInput}
-                onChange={(e) => setWeightInput(e.target.value)}
-                placeholder={`Enter weight (${state.goals.weightUnit})`}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm font-medium text-white outline-none focus:border-violet-500"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">
-                {state.goals.weightUnit}
+        <div className="glass-card relative overflow-hidden rounded-3xl p-5 sm:p-6 lg:col-span-5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-violet-500/[0.08] to-transparent"
+          />
+          <div className="relative">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 ring-1 ring-violet-500/25">
+                <Scale className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-300">
+                Body Weight Log
               </span>
             </div>
-            <button
-              type="submit"
-              className="rounded-xl bg-violet-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-400"
-            >
-              Save
-            </button>
-          </form>
+            <p className="mt-2 text-xs text-zinc-400">
+              Record your weigh-in for {formatShortDate(selectedDate)}.
+            </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-zinc-950/70 p-3">
-              <p className="text-[11px] text-zinc-500">Latest Weigh-In</p>
-              <p className="mt-0.5 text-lg font-bold text-white">
-                {weightEntries.length > 0
-                  ? `${weightEntries[weightEntries.length - 1].bodyWeight} ${
-                      state.goals.weightUnit
-                    }`
-                  : "—"}
-              </p>
-            </div>
-            <div className="rounded-xl bg-zinc-950/70 p-3">
-              <p className="text-[11px] text-zinc-500">Target Weight</p>
-              <p className="mt-0.5 text-lg font-bold text-violet-400">
-                {targetW !== null
-                  ? `${targetW} ${state.goals.weightUnit}`
-                  : "—"}
-              </p>
+            <form onSubmit={handleWeightSubmit} className="mt-4 flex gap-2">
+              <div className="relative flex-1">
+                <input
+                  type="number"
+                  step="0.1"
+                  min={20}
+                  max={300}
+                  value={weightInput}
+                  onChange={(e) => setWeightInput(e.target.value)}
+                  placeholder={`Enter weight (${state.goals.weightUnit})`}
+                  className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm font-semibold text-white outline-none transition focus:border-violet-500"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">
+                  {state.goals.weightUnit}
+                </span>
+              </div>
+              <button
+                type="submit"
+                className="rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-violet-500/20 transition hover:brightness-110"
+              >
+                Save
+              </button>
+            </form>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl border border-white/[0.06] bg-black/35 p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Latest Weigh-In
+                </p>
+                <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+                  {weightEntries.length > 0
+                    ? `${weightEntries[weightEntries.length - 1].bodyWeight} ${
+                        state.goals.weightUnit
+                      }`
+                    : "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/[0.06] bg-black/35 p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Target Weight
+                </p>
+                <p className="tabular-nums mt-1 text-lg font-extrabold text-violet-400">
+                  {targetW !== null
+                    ? `${targetW} ${state.goals.weightUnit}`
+                    : "—"}
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Weight Trend Chart */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-7">
+        <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-white">
-              Body Weight Trend
-            </h3>
-            <span className="text-xs text-zinc-400">
+            <h3 className="text-sm font-bold text-white">Body Weight Trend</h3>
+            <span className="tabular-nums text-xs font-medium text-zinc-400">
               {weightEntries.length > 0
                 ? `${weightEntries.length} weigh-in${
                     weightEntries.length === 1 ? "" : "s"
@@ -261,7 +276,7 @@ export default function ProgressSettings({
           </div>
 
           {weightEntries.length < 2 ? (
-            <div className="flex h-40 items-center justify-center text-xs text-zinc-500">
+            <div className="mt-4 flex h-40 items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/25 px-4 text-center text-xs text-zinc-500">
               {weightEntries.length === 0
                 ? "No weigh-ins recorded yet. Log your weight on at least 2 days to see your trend line."
                 : "Log 1 more day of body weight to draw your trend line."}
@@ -272,6 +287,12 @@ export default function ProgressSettings({
                 viewBox={`0 0 ${svgWidth} ${svgHeight}`}
                 className="h-36 w-full overflow-visible"
               >
+                <defs>
+                  <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.32" />
+                    <stop offset="100%" stopColor="#a78bfa" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
                 {targetW !== null && (
                   <line
                     x1={0}
@@ -291,35 +312,31 @@ export default function ProgressSettings({
                     strokeOpacity={0.45}
                   />
                 )}
+                {areaPoints && (
+                  <polygon fill="url(#weightAreaGrad)" points={areaPoints} />
+                )}
                 <polyline
                   fill="none"
                   stroke="#a78bfa"
                   strokeWidth={3}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  style={{ filter: "drop-shadow(0 0 8px rgba(167,139,250,0.45))" }}
                   points={points}
                 />
-                {weightEntries.map((entry, idx) => {
-                  const x =
-                    (idx / (weightEntries.length - 1)) * (svgWidth - 32) + 16;
-                  const y =
-                    svgHeight -
-                    16 -
-                    ((entry.bodyWeight - minW) / wRange) * (svgHeight - 32);
-                  return (
-                    <circle
-                      key={entry.date}
-                      cx={x}
-                      cy={y}
-                      r={4}
-                      fill="#c4b5fd"
-                      stroke="#18181b"
-                      strokeWidth={2}
-                    />
-                  );
-                })}
+                {coords.map((c) => (
+                  <circle
+                    key={c.date}
+                    cx={c.x}
+                    cy={c.y}
+                    r={4.5}
+                    fill="#ddd6fe"
+                    stroke="#09090b"
+                    strokeWidth={2}
+                  />
+                ))}
               </svg>
-              <div className="mt-1 flex justify-between text-[11px] text-zinc-500">
+              <div className="mt-1 flex justify-between text-[11px] font-medium text-zinc-500">
                 <span>{formatShortDate(weightEntries[0].date)}</span>
                 <span>
                   {formatShortDate(weightEntries[weightEntries.length - 1].date)}
@@ -333,13 +350,13 @@ export default function ProgressSettings({
       {/* Daily Goals Form */}
       <form
         onSubmit={handleGoalSubmit}
-        className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5"
+        className="glass-card rounded-3xl p-5 sm:p-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-emerald-400" />
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-bold text-white">
                 Personal Daily &amp; Weekly Targets
               </h3>
             </div>
@@ -350,15 +367,15 @@ export default function ProgressSettings({
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+            className="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105"
           >
             Save Targets
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Calories (kcal)
             </label>
             <input
@@ -369,11 +386,11 @@ export default function ProgressSettings({
               onChange={(e) =>
                 setGoalForm({ ...goalForm, calories: e.target.value })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Protein (g)
             </label>
             <input
@@ -384,11 +401,11 @@ export default function ProgressSettings({
               onChange={(e) =>
                 setGoalForm({ ...goalForm, protein: e.target.value })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Carbs (g)
             </label>
             <input
@@ -399,11 +416,11 @@ export default function ProgressSettings({
               onChange={(e) =>
                 setGoalForm({ ...goalForm, carbs: e.target.value })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Fat (g)
             </label>
             <input
@@ -414,11 +431,11 @@ export default function ProgressSettings({
               onChange={(e) =>
                 setGoalForm({ ...goalForm, fat: e.target.value })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Water Goal (ml)
             </label>
             <input
@@ -430,11 +447,11 @@ export default function ProgressSettings({
               onChange={(e) =>
                 setGoalForm({ ...goalForm, waterMl: e.target.value })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-cyan-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-cyan-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Weekly Workouts
             </label>
             <input
@@ -449,11 +466,11 @@ export default function ProgressSettings({
                   weeklyWorkouts: e.target.value,
                 })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Target Weight
             </label>
             <input
@@ -468,11 +485,11 @@ export default function ProgressSettings({
                   targetWeight: e.target.value,
                 })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-violet-500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-violet-500"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
               Weight Unit
             </label>
             <select
@@ -483,20 +500,24 @@ export default function ProgressSettings({
                   weightUnit: e.target.value as WeightUnit,
                 })
               }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             >
-              <option value="kg">Kilograms (kg)</option>
-              <option value="lb">Pounds (lb)</option>
+              <option value="kg" className="bg-zinc-900">
+                Kilograms (kg)
+              </option>
+              <option value="lb" className="bg-zinc-900">
+                Pounds (lb)
+              </option>
             </select>
           </div>
         </div>
       </form>
 
       {/* Data Backup & Reset */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5">
+      <div className="glass-card rounded-3xl p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <Settings className="h-4 w-4 text-zinc-400" />
-          <h3 className="text-sm font-semibold text-white">
+          <h3 className="text-sm font-bold text-white">
             Data Backup &amp; Reset
           </h3>
         </div>
@@ -509,7 +530,7 @@ export default function ProgressSettings({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/[0.1]"
           >
             <Download className="h-3.5 w-3.5" />
             Export JSON
@@ -518,7 +539,7 @@ export default function ProgressSettings({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/[0.1]"
           >
             <Upload className="h-3.5 w-3.5" />
             Import JSON

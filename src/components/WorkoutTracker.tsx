@@ -202,43 +202,49 @@ export default function WorkoutTracker({
 
   return (
     <div className="space-y-6">
-      {/* Rest Timer Bar */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+      {/* Rest Timer Cockpit */}
+      <div className="glass-card relative overflow-hidden rounded-3xl p-5">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25">
               <Timer className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
                 Rest Timer
               </p>
-              <p className="font-mono text-2xl font-bold text-white">
+              <p className="tabular-nums font-mono text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_0_12px_rgba(52,211,153,0.3)]">
                 {formatTimer(restSeconds)}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {[30, 60, 90, 120, 180].map((sec) => (
-              <button
-                key={sec}
-                type="button"
-                onClick={() => startTimerWith(sec)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                  restPreset === sec && timerRunning
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
-                }`}
-              >
-                {sec}s
-              </button>
-            ))}
+            <div className="flex rounded-xl border border-white/[0.08] bg-black/40 p-1">
+              {[30, 60, 90, 120, 180].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => startTimerWith(sec)}
+                  className={`tabular-nums rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    restPreset === sec && timerRunning
+                      ? "bg-emerald-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
 
             <button
               type="button"
               onClick={() => setTimerRunning((r) => !r)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 active:scale-95"
             >
               {timerRunning ? (
                 <>
@@ -259,15 +265,15 @@ export default function WorkoutTracker({
                 setRestSeconds(restPreset);
               }}
               aria-label="Reset timer"
-              className="rounded-lg bg-zinc-800 p-1.5 text-zinc-300 transition hover:bg-zinc-700"
+              className="rounded-xl border border-white/[0.08] bg-white/[0.05] p-2 text-zinc-300 transition hover:bg-white/[0.1]"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
           <div
-            className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
             style={{
               width: `${restPreset > 0 ? (restSeconds / restPreset) * 100 : 0}%`,
             }}
@@ -277,10 +283,10 @@ export default function WorkoutTracker({
 
       {/* Empty State: Pick Template or Start Blank */}
       {!workout ? (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className="text-xl font-bold tracking-tight text-white">
                 No Workout Logged Yet
               </h2>
               <p className="text-xs text-zinc-400">
@@ -291,7 +297,7 @@ export default function WorkoutTracker({
             <button
               type="button"
               onClick={startBlankWorkout}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-105 active:scale-95"
             >
               <Plus className="h-4 w-4" />
               Start Blank Workout
@@ -302,30 +308,30 @@ export default function WorkoutTracker({
             {WORKOUT_TEMPLATES.map((tpl) => (
               <div
                 key={tpl.id}
-                className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 transition hover:border-emerald-500/40"
+                className="glass-card glass-card-hover flex flex-col justify-between rounded-3xl p-5"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                       <Dumbbell className="h-3 w-3" />
                       Split Template
                     </span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="tabular-nums text-xs font-medium text-zinc-500">
                       {tpl.exercises.length} exercises
                     </span>
                   </div>
-                  <h3 className="mt-3 text-base font-bold text-white">
+                  <h3 className="mt-3 text-lg font-extrabold tracking-tight text-white">
                     {tpl.name}
                   </h3>
                   <p className="mt-0.5 text-xs text-zinc-400">{tpl.focus}</p>
-                  <ul className="mt-3 space-y-1 text-xs text-zinc-300">
+                  <ul className="mt-4 space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-zinc-300">
                     {tpl.exercises.map((ex) => (
                       <li
                         key={ex.name}
                         className="flex items-center justify-between"
                       >
                         <span>{ex.name}</span>
-                        <span className="text-zinc-500">
+                        <span className="tabular-nums text-zinc-500">
                           {ex.defaultSets.length} sets
                         </span>
                       </li>
@@ -336,7 +342,7 @@ export default function WorkoutTracker({
                 <button
                   type="button"
                   onClick={() => startFromTemplate(tpl)}
-                  className="mt-4 w-full rounded-xl bg-zinc-800 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 hover:text-zinc-950"
+                  className="mt-5 w-full rounded-xl border border-white/[0.08] bg-white/[0.05] py-2.5 text-xs font-bold text-white transition hover:border-emerald-400/40 hover:bg-emerald-500 hover:text-zinc-950"
                 >
                   Use {tpl.name}
                 </button>
@@ -348,9 +354,9 @@ export default function WorkoutTracker({
         /* Active Workout Editor */
         <div className="space-y-5">
           {/* Workout Header & Summary */}
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5">
+          <div className="glass-card rounded-3xl p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-[220px] flex-1 space-y-2">
+              <div className="min-w-[220px] flex-1 space-y-2.5">
                 <input
                   type="text"
                   value={workout.title}
@@ -358,7 +364,7 @@ export default function WorkoutTracker({
                     onChangeWorkout({ ...workout, title: e.target.value })
                   }
                   placeholder="Workout title (e.g. Push Day)"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-lg font-bold text-white outline-none focus:border-emerald-500"
+                  className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-lg font-bold text-white outline-none transition focus:border-emerald-500"
                 />
                 <input
                   type="text"
@@ -367,27 +373,31 @@ export default function WorkoutTracker({
                     onChangeWorkout({ ...workout, notes: e.target.value })
                   }
                   placeholder="Session notes (energy, PRs, form cues...)"
-                  className="w-full rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3.5 py-1.5 text-xs text-zinc-300 outline-none focus:border-emerald-500"
+                  className="w-full rounded-xl border border-white/[0.06] bg-black/25 px-4 py-2 text-xs text-zinc-300 outline-none transition focus:border-emerald-500"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="rounded-xl bg-zinc-950 px-3.5 py-2 text-center">
-                  <p className="text-[11px] text-zinc-500">Sets</p>
-                  <p className="text-sm font-bold text-emerald-400">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-4 py-2 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Sets
+                  </p>
+                  <p className="tabular-nums text-sm font-extrabold text-emerald-400">
                     {totalSets > 0 ? `${completedSets}/${totalSets}` : "—"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-zinc-950 px-3.5 py-2 text-center">
-                  <p className="text-[11px] text-zinc-500">Volume</p>
-                  <p className="text-sm font-bold text-white">
+                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-4 py-2 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Volume
+                  </p>
+                  <p className="tabular-nums text-sm font-extrabold text-white">
                     {totalVolume > 0
                       ? `${totalVolume.toLocaleString()} ${weightUnit}`
                       : "—"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-zinc-950 px-3 py-1.5 text-center">
-                  <label className="block text-[11px] text-zinc-500">
+                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-3.5 py-1.5 text-center">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Duration (m)
                   </label>
                   <input
@@ -405,14 +415,14 @@ export default function WorkoutTracker({
                         ),
                       })
                     }
-                    className="w-16 bg-transparent text-center text-sm font-bold text-white outline-none"
+                    className="tabular-nums w-16 bg-transparent text-center text-sm font-extrabold text-white outline-none"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => onChangeWorkout(null)}
                   title="Clear workout"
-                  className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-400 transition hover:bg-rose-500/20"
+                  className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-400 transition hover:bg-rose-500/20"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -425,50 +435,56 @@ export default function WorkoutTracker({
             {workout.exercises.map((exercise) => (
               <div
                 key={exercise.id}
-                className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4 sm:p-5"
+                className="glass-card rounded-3xl p-5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-semibold text-white">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="text-base font-bold text-white">
                       {exercise.name}
                     </h3>
-                    <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                       {exercise.muscleGroup}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => removeExercise(exercise.id)}
-                    className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-rose-400"
+                    className="rounded-xl p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-rose-400"
                     aria-label={`Remove ${exercise.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="mt-3 overflow-x-auto">
+                <div className="mt-4 overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-800 text-zinc-500">
-                        <th className="pb-2 font-medium">Set</th>
-                        <th className="pb-2 font-medium">
+                      <tr className="border-b border-white/[0.07] text-[11px] uppercase tracking-wider text-zinc-500">
+                        <th className="pb-2.5 font-semibold">Set</th>
+                        <th className="pb-2.5 font-semibold">
                           Weight ({weightUnit})
                         </th>
-                        <th className="pb-2 font-medium">Reps</th>
-                        <th className="pb-2 text-center font-medium">Done</th>
-                        <th className="pb-2 text-right font-medium" />
+                        <th className="pb-2.5 font-semibold">Reps</th>
+                        <th className="pb-2.5 text-center font-semibold">
+                          Done
+                        </th>
+                        <th className="pb-2.5 text-right font-semibold" />
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/50">
+                    <tbody className="divide-y divide-white/[0.04]">
                       {exercise.sets.map((s, idx) => (
                         <tr
                           key={s.id}
-                          className={s.completed ? "bg-emerald-500/5" : ""}
+                          className={`transition-colors ${
+                            s.completed
+                              ? "bg-emerald-500/[0.06]"
+                              : "hover:bg-white/[0.02]"
+                          }`}
                         >
-                          <td className="py-2 font-semibold text-zinc-400">
+                          <td className="tabular-nums py-2.5 font-bold text-zinc-400">
                             #{idx + 1}
                           </td>
-                          <td className="py-2 pr-2">
+                          <td className="py-2.5 pr-2">
                             <input
                               type="number"
                               step="0.5"
@@ -483,10 +499,10 @@ export default function WorkoutTracker({
                                   ),
                                 })
                               }
-                              className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-sm font-medium text-white outline-none focus:border-emerald-500"
+                              className="tabular-nums w-20 rounded-xl border border-white/[0.08] bg-black/40 px-3 py-1.5 text-sm font-semibold text-white outline-none transition focus:border-emerald-500"
                             />
                           </td>
-                          <td className="py-2 pr-2">
+                          <td className="py-2.5 pr-2">
                             <input
                               type="number"
                               min={0}
@@ -500,10 +516,10 @@ export default function WorkoutTracker({
                                   ),
                                 })
                               }
-                              className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-sm font-medium text-white outline-none focus:border-emerald-500"
+                              className="tabular-nums w-20 rounded-xl border border-white/[0.08] bg-black/40 px-3 py-1.5 text-sm font-semibold text-white outline-none transition focus:border-emerald-500"
                             />
                           </td>
-                          <td className="py-2 text-center">
+                          <td className="py-2.5 text-center">
                             <button
                               type="button"
                               onClick={() => {
@@ -515,21 +531,21 @@ export default function WorkoutTracker({
                                   startTimerWith(restPreset);
                                 }
                               }}
-                              className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition active:scale-90 ${
                                 s.completed
-                                  ? "border-emerald-400 bg-emerald-500 text-zinc-950"
-                                  : "border-zinc-700 bg-zinc-950 text-zinc-500 hover:border-emerald-500/60"
+                                  ? "border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_rgba(52,211,153,0.45)]"
+                                  : "border-white/15 bg-black/40 text-zinc-500 hover:border-emerald-500/50"
                               }`}
                               aria-label="Toggle set completed"
                             >
-                              <Check className="h-4 w-4" />
+                              <Check className="h-4 w-4 stroke-[2.5]" />
                             </button>
                           </td>
-                          <td className="py-2 text-right">
+                          <td className="py-2.5 text-right">
                             <button
                               type="button"
                               onClick={() => removeSet(exercise.id, s.id)}
-                              className="rounded-lg p-1 text-zinc-600 transition hover:text-rose-400"
+                              className="rounded-lg p-1.5 text-zinc-600 transition hover:bg-white/[0.05] hover:text-rose-400"
                               aria-label="Delete set"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -544,7 +560,7 @@ export default function WorkoutTracker({
                 <button
                   type="button"
                   onClick={() => addSet(exercise.id)}
-                  className="mt-3 inline-flex items-center gap-1 rounded-lg bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.09]"
                 >
                   <Plus className="h-3.5 w-3.5 text-emerald-400" />
                   Add Set
@@ -556,29 +572,29 @@ export default function WorkoutTracker({
           {/* Add Exercise Form */}
           <form
             onSubmit={addExercise}
-            className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/40 p-4"
+            className="glass-card flex flex-wrap items-center gap-3 rounded-3xl border-dashed p-4"
           >
             <input
               type="text"
               value={newExerciseName}
               onChange={(e) => setNewExerciseName(e.target.value)}
               placeholder="Add exercise (e.g. Barbell Bench Press)..."
-              className="min-w-[200px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              className="min-w-[200px] flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-sm text-white outline-none transition focus:border-emerald-500"
             />
             <select
               value={newMuscleGroup}
               onChange={(e) => setNewMuscleGroup(e.target.value as MuscleGroup)}
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-emerald-500"
+              className="rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-zinc-200 outline-none focus:border-emerald-500"
             >
               {MUSCLE_GROUPS.map((mg) => (
-                <option key={mg} value={mg}>
+                <option key={mg} value={mg} className="bg-zinc-900">
                   {mg}
                 </option>
               ))}
             </select>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105"
             >
               <Plus className="h-4 w-4" />
               Add Exercise

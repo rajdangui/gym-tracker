@@ -177,19 +177,27 @@ export default function CalorieTracker({
 
   return (
     <div className="space-y-6">
-      {/* Calorie & Macro Summary */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* Calorie & Macro Summary Hero */}
+      <div className="glass-card relative overflow-hidden rounded-3xl p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-orange-500/[0.09] to-transparent"
+        />
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-orange-400">
-              <Flame className="h-4 w-4" />
-              <span>Daily Nutrition</span>
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/25">
+                <Flame className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-orange-300">
+                Daily Nutrition
+              </span>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-white">
+            <div className="tabular-nums mt-3 flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold tracking-tight text-white">
                 {hasEntries ? totalCalories.toLocaleString() : "—"}
               </span>
-              <span className="text-sm text-zinc-400">
+              <span className="text-sm font-medium text-zinc-400">
                 {goals.calories !== null
                   ? `/ ${goals.calories.toLocaleString()} kcal`
                   : hasEntries
@@ -202,11 +210,11 @@ export default function CalorieTracker({
           <div className="text-right">
             {remaining !== null ? (
               <>
-                <p className="text-xs text-zinc-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                   {remaining >= 0 ? "Remaining Budget" : "Over Daily Target"}
                 </p>
                 <p
-                  className={`text-xl font-bold ${
+                  className={`tabular-nums mt-0.5 text-2xl font-extrabold ${
                     remaining >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}
                 >
@@ -217,7 +225,7 @@ export default function CalorieTracker({
               <button
                 type="button"
                 onClick={onNavigateToGoals}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/15 px-3.5 py-2 text-xs font-bold text-orange-300 transition hover:bg-orange-500/25"
               >
                 <Target className="h-3.5 w-3.5" />
                 Set Calorie Goal
@@ -226,47 +234,47 @@ export default function CalorieTracker({
           </div>
         </div>
 
-        <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
+        <div className="relative mt-5 h-2.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
           {goals.calories !== null && hasEntries && (
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 remaining !== null && remaining < 0
-                  ? "bg-gradient-to-r from-orange-500 to-rose-500"
-                  : "bg-gradient-to-r from-amber-400 to-orange-500"
+                  ? "bg-gradient-to-r from-orange-500 to-rose-500 shadow-[0_0_14px_rgba(244,63,94,0.5)]"
+                  : "bg-gradient-to-r from-amber-400 to-orange-500 shadow-[0_0_14px_rgba(249,115,22,0.45)]"
               }`}
               style={{ width: `${pct}%` }}
             />
           )}
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="relative mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
             {
               label: "Protein",
               val: totalProtein,
               goal: goals.protein,
-              bar: "bg-emerald-400",
+              bar: "bg-gradient-to-r from-emerald-400 to-teal-400",
             },
             {
               label: "Carbs",
               val: totalCarbs,
               goal: goals.carbs,
-              bar: "bg-amber-400",
+              bar: "bg-gradient-to-r from-amber-400 to-orange-400",
             },
             {
               label: "Fat",
               val: totalFat,
               goal: goals.fat,
-              bar: "bg-rose-400",
+              bar: "bg-gradient-to-r from-rose-400 to-pink-500",
             },
           ].map((macro) => (
             <div
               key={macro.label}
-              className="rounded-xl border border-zinc-800/70 bg-zinc-950/60 p-3"
+              className="rounded-2xl border border-white/[0.06] bg-black/35 p-3.5"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-400">{macro.label}</span>
-                <span className="font-semibold text-white">
+                <span className="font-medium text-zinc-400">{macro.label}</span>
+                <span className="tabular-nums font-bold text-white">
                   {hasEntries ? `${macro.val}g` : "—"}
                   {macro.goal !== null && (
                     <span className="font-normal text-zinc-500">
@@ -276,10 +284,10 @@ export default function CalorieTracker({
                   )}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                 {macro.goal && macro.goal > 0 && hasEntries ? (
                   <div
-                    className={`h-full rounded-full ${macro.bar} transition-all`}
+                    className={`h-full rounded-full ${macro.bar} transition-all duration-500`}
                     style={{
                       width: `${Math.min(100, (macro.val / macro.goal) * 100)}%`,
                     }}
@@ -293,16 +301,16 @@ export default function CalorieTracker({
 
       {/* Smart Food Logger + Quick Presets */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="space-y-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-7">
+        <div className="glass-card space-y-4 rounded-3xl p-5 sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Mode Switcher */}
-            <div className="flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs">
+            <div className="flex rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setLogTab("search")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
                   logTab === "search"
-                    ? "bg-zinc-800 text-white"
+                    ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
@@ -314,7 +322,7 @@ export default function CalorieTracker({
                 onClick={() => setLogTab("ai")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
                   logTab === "ai"
-                    ? "bg-zinc-800 text-white"
+                    ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
@@ -326,7 +334,7 @@ export default function CalorieTracker({
                 onClick={() => setLogTab("manual")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
                   logTab === "manual"
-                    ? "bg-zinc-800 text-white"
+                    ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
@@ -340,10 +348,10 @@ export default function CalorieTracker({
               value={meal}
               onChange={(e) => setMeal(e.target.value as MealCategory)}
               aria-label="Meal category"
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-500"
+              className="rounded-xl border border-white/[0.08] bg-black/45 px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-500"
             >
               {MEAL_CATEGORIES.map((m) => (
-                <option key={m} value={m}>
+                <option key={m} value={m} className="bg-zinc-900">
                   Log to: {m}
                 </option>
               ))}
@@ -359,12 +367,12 @@ export default function CalorieTracker({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search foods (e.g. chicken breast, roti, paneer, oats, yogurt)..."
-                  className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-orange-500"
+                  className="flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
                 />
                 <button
                   type="submit"
                   disabled={searching}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-orange-400 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-orange-500/20 transition hover:brightness-105 disabled:opacity-60"
                 >
                   {searching ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -382,10 +390,10 @@ export default function CalorieTracker({
                     key={m}
                     type="button"
                     onClick={() => setServingMultiplier(m)}
-                    className={`rounded-lg px-2 py-0.5 font-semibold transition ${
+                    className={`tabular-nums rounded-lg px-2.5 py-1 font-semibold transition ${
                       servingMultiplier === m
                         ? "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40"
-                        : "bg-zinc-950 text-zinc-400 hover:text-white"
+                        : "bg-black/40 text-zinc-400 hover:text-white"
                     }`}
                   >
                     {m}x
@@ -395,7 +403,7 @@ export default function CalorieTracker({
 
               <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                 {searchResults.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-zinc-500">
+                  <p className="rounded-2xl border border-dashed border-white/[0.08] bg-black/20 py-7 text-center text-xs text-zinc-500">
                     Search thousands of foods (Open Food Facts + Indian &amp; gym
                     staples) to log macros in one click.
                   </p>
@@ -409,7 +417,7 @@ export default function CalorieTracker({
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/70 px-3.5 py-2.5"
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-black/35 px-3.5 py-2.5 transition hover:border-white/[0.12]"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold text-white">
@@ -420,7 +428,7 @@ export default function CalorieTracker({
                               </span>
                             )}
                           </p>
-                          <p className="text-[11px] text-zinc-500">
+                          <p className="tabular-nums text-[11px] text-zinc-500">
                             {item.servingLabel} ({servingMultiplier}x) · P {p}g · C{" "}
                             {c}g · F {f}g
                           </p>
@@ -428,7 +436,7 @@ export default function CalorieTracker({
                         <button
                           type="button"
                           onClick={() => logSearchItem(item)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-orange-500/15 px-3 py-1.5 text-xs font-semibold text-orange-300 transition hover:bg-orange-500 hover:text-zinc-950"
+                          className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-xl border border-orange-500/25 bg-orange-500/15 px-3 py-1.5 text-xs font-bold text-orange-300 transition hover:bg-orange-500 hover:text-zinc-950"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           {cals} kcal
@@ -450,12 +458,12 @@ export default function CalorieTracker({
                   value={aiPrompt}
                   onChange={(e) => setAiPrompt(e.target.value)}
                   placeholder="Describe your meal in plain English (e.g. '2 rotis, 1 bowl dal tadka, 150g grilled chicken breast and 1 banana')..."
-                  className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                  className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-violet-500"
                 />
                 <button
                   type="submit"
                   disabled={estimating}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-500 py-2.5 text-xs font-semibold text-white transition hover:bg-violet-400 disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 py-2.5 text-xs font-bold text-white shadow-md shadow-violet-500/25 transition hover:brightness-110 disabled:opacity-60"
                 >
                   {estimating ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -473,13 +481,13 @@ export default function CalorieTracker({
               )}
 
               {estimateResult && (
-                <div className="space-y-3 rounded-xl border border-violet-500/30 bg-zinc-950/80 p-3.5">
+                <div className="space-y-3 rounded-2xl border border-violet-500/30 bg-black/45 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-white">
                         {estimateResult.title}
                       </p>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="tabular-nums text-[11px] text-zinc-400">
                         Total: {estimateResult.calories} kcal · P{" "}
                         {estimateResult.protein}g · C {estimateResult.carbs}g · F{" "}
                         {estimateResult.fat}g
@@ -488,7 +496,7 @@ export default function CalorieTracker({
                     <button
                       type="button"
                       onClick={logEstimatedMeal}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Log to {meal}
@@ -496,17 +504,17 @@ export default function CalorieTracker({
                   </div>
 
                   {estimateResult.items.length > 0 && (
-                    <ul className="divide-y divide-zinc-800/70 border-t border-zinc-800/80 pt-2 text-[11px] text-zinc-300">
+                    <ul className="divide-y divide-white/[0.06] border-t border-white/[0.06] pt-2 text-[11px] text-zinc-300">
                       {estimateResult.items.map((it, idx) => (
                         <li
                           key={`${it.name}-${idx}`}
-                          className="flex items-center justify-between py-1"
+                          className="flex items-center justify-between py-1.5"
                         >
                           <span>
                             {it.name}{" "}
                             <span className="text-zinc-500">({it.portion})</span>
                           </span>
-                          <span className="font-medium text-zinc-200">
+                          <span className="tabular-nums font-semibold text-zinc-200">
                             {it.calories} kcal · P{it.protein}g
                           </span>
                         </li>
@@ -527,12 +535,12 @@ export default function CalorieTracker({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Food name (e.g. Homemade Protein Smoothie)"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-orange-500"
+                className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
               />
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-400">
                     Calories *
                   </label>
                   <input
@@ -542,11 +550,11 @@ export default function CalorieTracker({
                     value={calories}
                     onChange={(e) => setCalories(e.target.value)}
                     placeholder="kcal"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                    className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-400">
                     Protein (g)
                   </label>
                   <input
@@ -555,11 +563,11 @@ export default function CalorieTracker({
                     value={protein}
                     onChange={(e) => setProtein(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                    className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-400">
                     Carbs (g)
                   </label>
                   <input
@@ -568,11 +576,11 @@ export default function CalorieTracker({
                     value={carbs}
                     onChange={(e) => setCarbs(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                    className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-400">
                     Fat (g)
                   </label>
                   <input
@@ -581,14 +589,14 @@ export default function CalorieTracker({
                     value={fat}
                     onChange={(e) => setFat(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                    className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-orange-400"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-2.5 text-sm font-bold text-zinc-950 shadow-md shadow-orange-500/20 transition hover:brightness-105"
               >
                 <Plus className="h-4 w-4" />
                 Add to {meal}
@@ -598,12 +606,12 @@ export default function CalorieTracker({
         </div>
 
         {/* Quick Presets */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-5">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-5">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-white">
             <Sparkles className="h-4 w-4 text-amber-400" />
             1-Click Fitness Meals
           </h3>
-          <div className="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
+          <div className="mt-3.5 max-h-64 space-y-2 overflow-y-auto pr-1">
             {FOOD_PRESETS.map((preset) => (
               <button
                 key={preset.id}
@@ -620,18 +628,18 @@ export default function CalorieTracker({
                     timestamp: formatTimeNow(),
                   })
                 }
-                className="flex w-full items-center justify-between rounded-xl border border-zinc-800/70 bg-zinc-950/60 px-3 py-2 text-left transition hover:border-orange-500/40 hover:bg-zinc-900"
+                className="flex w-full items-center justify-between rounded-2xl border border-white/[0.06] bg-black/30 px-3.5 py-2.5 text-left transition hover:border-orange-500/40 hover:bg-white/[0.04]"
               >
                 <div>
-                  <p className="text-xs font-medium text-zinc-100">
+                  <p className="text-xs font-semibold text-zinc-100">
                     {preset.name}
                   </p>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="tabular-nums text-[11px] text-zinc-500">
                     {preset.meal} · P {preset.protein}g · C {preset.carbs}g · F{" "}
                     {preset.fat}g
                   </p>
                 </div>
-                <span className="ml-2 shrink-0 rounded-lg bg-orange-500/15 px-2 py-1 text-xs font-semibold text-orange-300">
+                <span className="tabular-nums ml-2 shrink-0 rounded-lg border border-orange-500/25 bg-orange-500/15 px-2.5 py-1 text-xs font-bold text-orange-300">
                   +{preset.calories}
                 </span>
               </button>
@@ -647,46 +655,43 @@ export default function CalorieTracker({
           const mealCals = items.reduce((s, f) => s + f.calories, 0);
 
           return (
-            <div
-              key={category}
-              className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4"
-            >
-              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2.5">
-                <h4 className="text-sm font-semibold text-white">{category}</h4>
-                <span className="text-xs font-semibold text-orange-400">
+            <div key={category} className="glass-card rounded-3xl p-5">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                <h4 className="text-sm font-bold text-white">{category}</h4>
+                <span className="tabular-nums text-xs font-bold text-orange-400">
                   {items.length > 0 ? `${mealCals.toLocaleString()} kcal` : "—"}
                 </span>
               </div>
 
               {items.length === 0 ? (
-                <p className="py-5 text-center text-xs text-zinc-500">
+                <p className="py-6 text-center text-xs text-zinc-500">
                   No {category.toLowerCase()} logged yet.
                 </p>
               ) : (
-                <ul className="mt-2.5 space-y-2">
+                <ul className="mt-3 space-y-2">
                   {items.map((item) => (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between rounded-xl bg-zinc-950/60 px-3 py-2"
+                      className="flex items-center justify-between rounded-2xl border border-white/[0.05] bg-black/30 px-3.5 py-2.5"
                     >
                       <div>
-                        <p className="text-sm font-medium text-zinc-100">
+                        <p className="text-sm font-semibold text-zinc-100">
                           {item.name}
                         </p>
-                        <p className="text-[11px] text-zinc-500">
+                        <p className="tabular-nums text-[11px] text-zinc-500">
                           P {item.protein}g · C {item.carbs}g · F {item.fat}g ·{" "}
                           {item.timestamp}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-zinc-200">
+                        <span className="tabular-nums text-xs font-bold text-zinc-200">
                           {item.calories} kcal
                         </span>
                         <button
                           type="button"
                           onClick={() => onDeleteFood(item.id)}
                           aria-label={`Delete ${item.name}`}
-                          className="rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-rose-400"
+                          className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-rose-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

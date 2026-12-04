@@ -8,7 +8,6 @@ import {
   Dumbbell,
   Flame,
   Plus,
-  Sparkles,
   Target,
   Trophy,
   Utensils,
@@ -34,12 +33,18 @@ interface OverviewDashboardProps {
 
 function ProgressRing({
   percent,
-  colorClass,
-  size = 76,
+  gradientId,
+  fromColor,
+  toColor,
+  glowColor,
+  size = 80,
   strokeWidth = 7,
 }: {
   percent: number | null;
-  colorClass: string;
+  gradientId: string;
+  fromColor: string;
+  toColor: string;
+  glowColor: string;
   size?: number;
   strokeWidth?: number;
 }) {
@@ -51,18 +56,23 @@ function ProgressRing({
 
   return (
     <div
-      className="relative flex items-center justify-center"
+      className="relative flex shrink-0 items-center justify-center"
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90 overflow-visible">
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={fromColor} />
+            <stop offset="100%" stopColor={toColor} />
+          </linearGradient>
+        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="transparent"
-          stroke="currentColor"
+          stroke="rgba(255,255,255,0.07)"
           strokeWidth={strokeWidth}
-          className="text-zinc-800"
         />
         {percent !== null && clamped > 0 && (
           <circle
@@ -70,16 +80,19 @@ function ProgressRing({
             cy={size / 2}
             r={radius}
             fill="transparent"
-            stroke="currentColor"
+            stroke={`url(#${gradientId})`}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
-            className={`${colorClass} transition-all duration-500`}
+            style={{
+              filter: `drop-shadow(0 0 6px ${glowColor})`,
+              transition: "stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1)",
+            }}
           />
         )}
       </svg>
-      <span className="absolute text-sm font-semibold text-zinc-100">
+      <span className="tabular-nums absolute text-sm font-bold tracking-tight text-white">
         {percent === null ? "—" : `${Math.round(clamped)}%`}
       </span>
     </div>
@@ -161,22 +174,38 @@ export default function OverviewDashboard({
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner (shown while no goals or logs exist yet) */}
+      {/* Welcome Hero Banner (shown while no goals or logs exist yet) */}
       {isBrandNew && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-zinc-900/90 to-cyan-500/10 p-6 shadow-xl">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Welcome{userName ? `, ${userName}` : " to IronPulse"}</span>
+        <div className="glass-card relative overflow-hidden rounded-3xl p-6 sm:p-8">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gradient-to-br from-emerald-500/20 via-cyan-500/15 to-transparent blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 left-12 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl"
+          />
+
+          <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+            <div className="space-y-2.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                </span>
+                <span>
+                  Ready to train · Welcome
+                  {userName ? `, ${userName}` : " to IronPulse"}
+                </span>
               </div>
-              <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-                Your fitness tracker is ready—start logging!
+
+              <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                Build momentum, one rep &amp; sip at a time.
               </h2>
               <p className="max-w-2xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                Everything starts blank with zero preset data. Set your daily
-                targets first, or log your first workout, meal, or water intake
-                below to watch your stats update live.
+                Everything starts fresh with zero preset data. Set your daily
+                targets or log your first workout, meal, or water intake to watch
+                your rings and trends come alive.
               </p>
             </div>
 
@@ -184,7 +213,7 @@ export default function OverviewDashboard({
               <button
                 type="button"
                 onClick={() => onNavigate("progress")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-105 active:scale-95"
               >
                 <Target className="h-4 w-4" />
                 Set Daily Goals
@@ -192,7 +221,7 @@ export default function OverviewDashboard({
               <button
                 type="button"
                 onClick={() => onNavigate("workout")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-3.5 py-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-zinc-800"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.1] active:scale-95"
               >
                 <Dumbbell className="h-3.5 w-3.5 text-emerald-400" />
                 Log Workout
@@ -200,7 +229,7 @@ export default function OverviewDashboard({
               <button
                 type="button"
                 onClick={() => onNavigate("calories")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-3.5 py-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-zinc-800"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.1] active:scale-95"
               >
                 <Utensils className="h-3.5 w-3.5 text-orange-400" />
                 Log Meal
@@ -210,21 +239,29 @@ export default function OverviewDashboard({
         </div>
       )}
 
-      {/* Top Hero Metric Cards */}
+      {/* Top Hero Metric Bento Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Calories Card */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 shadow-lg backdrop-blur">
-          <div className="flex items-start justify-between">
+        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-5 sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-orange-500/[0.08] to-transparent"
+          />
+          <div className="relative flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-orange-400">
-                <Flame className="h-4 w-4" />
-                <span>Calories</span>
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/25">
+                  <Flame className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-orange-300">
+                  Calories
+                </span>
               </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-3xl font-bold tracking-tight text-white">
+              <div className="tabular-nums mt-3 flex items-baseline gap-1.5">
+                <span className="text-3xl font-extrabold tracking-tight text-white">
                   {hasFoodToday ? totals.calories.toLocaleString() : "—"}
                 </span>
-                <span className="text-sm text-zinc-400">
+                <span className="text-xs font-medium text-zinc-400">
                   {goals.calories !== null
                     ? `/ ${goals.calories.toLocaleString()} kcal`
                     : hasFoodToday
@@ -242,41 +279,47 @@ export default function OverviewDashboard({
                   : "No meals logged yet"}
               </p>
             </div>
-            <ProgressRing percent={calPercent} colorClass="text-orange-400" />
+            <ProgressRing
+              percent={calPercent}
+              gradientId="ring-calories"
+              fromColor="#fb923c"
+              toColor="#f97316"
+              glowColor="rgba(249,115,22,0.4)"
+            />
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-zinc-800/80 pt-3">
+          <div className="relative mt-5 grid grid-cols-3 gap-2.5 border-t border-white/[0.06] pt-3.5">
             {[
               {
                 label: "Protein",
                 val: totals.protein,
                 goal: goals.protein,
-                bar: "bg-emerald-400",
+                bar: "bg-gradient-to-r from-emerald-400 to-teal-400",
               },
               {
                 label: "Carbs",
                 val: totals.carbs,
                 goal: goals.carbs,
-                bar: "bg-amber-400",
+                bar: "bg-gradient-to-r from-amber-400 to-orange-400",
               },
               {
                 label: "Fat",
                 val: totals.fat,
                 goal: goals.fat,
-                bar: "bg-rose-400",
+                bar: "bg-gradient-to-r from-rose-400 to-pink-500",
               },
             ].map((m) => (
               <div key={m.label}>
                 <div className="flex items-center justify-between text-[11px] text-zinc-400">
                   <span>{m.label}</span>
-                  <span className="font-medium text-zinc-200">
+                  <span className="tabular-nums font-semibold text-zinc-200">
                     {hasFoodToday ? `${m.val}g` : "—"}
                   </span>
                 </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                   {m.goal && m.goal > 0 && hasFoodToday ? (
                     <div
-                      className={`h-full rounded-full ${m.bar} transition-all`}
+                      className={`h-full rounded-full ${m.bar} transition-all duration-500`}
                       style={{
                         width: `${Math.min(100, (m.val / m.goal) * 100)}%`,
                       }}
@@ -290,29 +333,37 @@ export default function OverviewDashboard({
           <button
             type="button"
             onClick={() => onNavigate("calories")}
-            className="mt-4 flex w-full items-center justify-between rounded-xl bg-zinc-800/70 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+            className="group relative mt-4 flex w-full items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
           >
             <span>Log meals &amp; macros</span>
-            <ArrowRight className="h-3.5 w-3.5 text-orange-400" />
+            <ArrowRight className="h-3.5 w-3.5 text-orange-400 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
 
         {/* Water Intake Card */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 shadow-lg backdrop-blur">
-          <div className="flex items-start justify-between">
+        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-5 sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-cyan-500/[0.08] to-transparent"
+          />
+          <div className="relative flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-400">
-                <Droplets className="h-4 w-4" />
-                <span>Water Intake</span>
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/25">
+                  <Droplets className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-cyan-300">
+                  Water Intake
+                </span>
               </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-3xl font-bold tracking-tight text-white">
+              <div className="tabular-nums mt-3 flex items-baseline gap-1.5">
+                <span className="text-3xl font-extrabold tracking-tight text-white">
                   {hasWaterToday
                     ? `${(totals.waterMl / 1000).toFixed(2)}L`
                     : "—"}
                 </span>
                 {goals.waterMl !== null && (
-                  <span className="text-sm text-zinc-400">
+                  <span className="text-xs font-medium text-zinc-400">
                     / {(goals.waterMl / 1000).toFixed(1)}L
                   </span>
                 )}
@@ -327,11 +378,17 @@ export default function OverviewDashboard({
                   : "No water logged yet"}
               </p>
             </div>
-            <ProgressRing percent={waterPercent} colorClass="text-cyan-400" />
+            <ProgressRing
+              percent={waterPercent}
+              gradientId="ring-water"
+              fromColor="#38bdf8"
+              toColor="#06b6d4"
+              glowColor="rgba(6,182,212,0.4)"
+            />
           </div>
 
-          <div className="mt-4 border-t border-zinc-800/80 pt-3">
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+          <div className="relative mt-4 border-t border-white/[0.06] pt-3">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">
               Quick Add
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -340,7 +397,7 @@ export default function OverviewDashboard({
                   key={ml}
                   type="button"
                   onClick={() => onQuickAddWater(ml)}
-                  className="flex items-center justify-center gap-1 rounded-xl border border-cyan-500/25 bg-cyan-500/10 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 active:scale-95"
+                  className="tabular-nums flex items-center justify-center gap-1 rounded-xl border border-cyan-500/25 bg-cyan-500/10 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 active:scale-95"
                 >
                   <Plus className="h-3 w-3" />
                   {ml}ml
@@ -352,24 +409,34 @@ export default function OverviewDashboard({
           <button
             type="button"
             onClick={() => onNavigate("water")}
-            className="mt-3 flex w-full items-center justify-between rounded-xl bg-zinc-800/70 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+            className="group relative mt-3.5 flex w-full items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
           >
             <span>Open hydration tracker</span>
-            <ArrowRight className="h-3.5 w-3.5 text-cyan-400" />
+            <ArrowRight className="h-3.5 w-3.5 text-cyan-400 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
 
         {/* Gym Workout Card */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 shadow-lg backdrop-blur">
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                <Dumbbell className="h-4 w-4" />
-                <span>Gym Session</span>
+        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-5 sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-emerald-500/[0.08] to-transparent"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25">
+                  <Dumbbell className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-300">
+                  Gym Session
+                </span>
               </div>
-              <div className="mt-2">
-                <span className="text-2xl font-bold tracking-tight text-white">
-                  {dayLog.workout ? dayLog.workout.title : "—"}
+              <div className="mt-3">
+                <span className="block truncate text-2xl font-extrabold tracking-tight text-white">
+                  {dayLog.workout
+                    ? dayLog.workout.title || "Active Session"
+                    : "—"}
                 </span>
               </div>
               <p className="mt-1 text-xs text-zinc-400">
@@ -380,22 +447,29 @@ export default function OverviewDashboard({
             </div>
             <ProgressRing
               percent={workoutPercent}
-              colorClass="text-emerald-400"
+              gradientId="ring-workout"
+              fromColor="#34d399"
+              toColor="#10b981"
+              glowColor="rgba(16,185,129,0.4)"
             />
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-zinc-800/80 pt-3">
-            <div className="rounded-xl bg-zinc-950/70 px-3 py-2">
-              <p className="text-[11px] text-zinc-500">Total Volume</p>
-              <p className="text-sm font-semibold text-zinc-100">
+          <div className="relative mt-5 grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3.5">
+            <div className="rounded-xl border border-white/[0.05] bg-black/30 px-3 py-2">
+              <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                Total Volume
+              </p>
+              <p className="tabular-nums mt-0.5 text-sm font-bold text-zinc-100">
                 {dayLog.workout && totals.totalVolume > 0
                   ? `${totals.totalVolume.toLocaleString()} ${goals.weightUnit}`
                   : "—"}
               </p>
             </div>
-            <div className="rounded-xl bg-zinc-950/70 px-3 py-2">
-              <p className="text-[11px] text-zinc-500">Weekly Split</p>
-              <p className="text-sm font-semibold text-zinc-100">
+            <div className="rounded-xl border border-white/[0.05] bg-black/30 px-3 py-2">
+              <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                Weekly Split
+              </p>
+              <p className="tabular-nums mt-0.5 text-sm font-bold text-zinc-100">
                 {weeklyWorkoutsDone > 0 || goals.weeklyWorkouts !== null
                   ? goals.weeklyWorkouts !== null
                     ? `${weeklyWorkoutsDone} / ${goals.weeklyWorkouts} days`
@@ -408,12 +482,12 @@ export default function OverviewDashboard({
           <button
             type="button"
             onClick={() => onNavigate("workout")}
-            className="mt-4 flex w-full items-center justify-between rounded-xl bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
+            className="group relative mt-4 flex w-full items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
           >
             <span>
               {dayLog.workout ? "Continue workout" : "Start a workout"}
             </span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
       </div>
@@ -421,10 +495,10 @@ export default function OverviewDashboard({
       {/* Bottom 2-Column Analytics */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* 7-Day Activity Chart */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-7">
+        <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-base font-semibold text-white">
+              <h3 className="flex items-center gap-2 text-base font-bold tracking-tight text-white">
                 <Activity className="h-4 w-4 text-emerald-400" />
                 7-Day Activity Pulse
               </h3>
@@ -432,7 +506,7 @@ export default function OverviewDashboard({
                 Rolling 7-day trend ending {formatShortDate(selectedDate)}
               </p>
             </div>
-            <div className="flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs">
+            <div className="flex rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs">
               {(
                 [
                   { id: "calories", label: "Calories" },
@@ -444,9 +518,9 @@ export default function OverviewDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => setChartMetric(item.id)}
-                  className={`rounded-lg px-3 py-1 font-medium transition ${
+                  className={`rounded-lg px-3 py-1 font-semibold transition ${
                     chartMetric === item.id
-                      ? "bg-zinc-800 text-white"
+                      ? "bg-white/[0.1] text-white shadow-sm"
                       : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
@@ -457,8 +531,8 @@ export default function OverviewDashboard({
           </div>
 
           {!hasChartData ? (
-            <div className="mt-6 flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-950/40 p-6 text-center">
-              <p className="text-sm font-medium text-zinc-300">
+            <div className="mt-6 flex h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/25 p-6 text-center">
+              <p className="text-sm font-semibold text-zinc-300">
                 No{" "}
                 {chartMetric === "calories"
                   ? "meals"
@@ -472,78 +546,94 @@ export default function OverviewDashboard({
               </p>
             </div>
           ) : (
-            <div className="mt-6 grid h-48 grid-cols-7 items-end gap-2 sm:gap-3">
-              {last7Data.map((item) => {
-                const val =
-                  chartMetric === "calories"
-                    ? item.calories
-                    : chartMetric === "water"
-                    ? item.water
-                    : item.volume;
-                const heightPct =
-                  val > 0 ? Math.max(6, Math.round((val / maxChartValue) * 100)) : 0;
-                const isSelected = item.dateKey === selectedDate;
+            <div className="relative mt-6">
+              {/* Subtle dashed horizontal reference lines */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between"
+              >
+                <div className="border-t border-dashed border-white/[0.06]" />
+                <div className="border-t border-dashed border-white/[0.06]" />
+                <div className="border-t border-dashed border-white/[0.06]" />
+              </div>
 
-                const barColor =
-                  chartMetric === "calories"
-                    ? "bg-gradient-to-t from-orange-600 to-amber-400"
-                    : chartMetric === "water"
-                    ? "bg-gradient-to-t from-cyan-600 to-sky-400"
-                    : "bg-gradient-to-t from-emerald-600 to-lime-400";
+              <div className="relative grid h-48 grid-cols-7 items-end gap-2 sm:gap-3">
+                {last7Data.map((item) => {
+                  const val =
+                    chartMetric === "calories"
+                      ? item.calories
+                      : chartMetric === "water"
+                      ? item.water
+                      : item.volume;
+                  const heightPct =
+                    val > 0
+                      ? Math.max(7, Math.round((val / maxChartValue) * 100))
+                      : 0;
+                  const isSelected = item.dateKey === selectedDate;
 
-                return (
-                  <div
-                    key={item.dateKey}
-                    className="flex h-full flex-col items-center justify-end gap-1.5"
-                  >
-                    <span className="text-[10px] font-medium text-zinc-400">
-                      {val <= 0
-                        ? "—"
-                        : chartMetric === "water"
-                        ? `${(val / 1000).toFixed(1)}L`
-                        : val.toLocaleString()}
-                    </span>
-                    <div className="flex h-32 w-full items-end justify-center rounded-xl bg-zinc-950/70 p-1">
-                      {val > 0 && (
-                        <div
-                          className={`w-full rounded-lg transition-all duration-500 ${barColor} ${
-                            isSelected ? "ring-2 ring-white/40" : "opacity-85"
+                  const barColor =
+                    chartMetric === "calories"
+                      ? "bg-gradient-to-t from-orange-600 via-orange-500 to-amber-400 shadow-[0_0_16px_-4px_rgba(249,115,22,0.5)]"
+                      : chartMetric === "water"
+                      ? "bg-gradient-to-t from-cyan-600 via-cyan-500 to-sky-400 shadow-[0_0_16px_-4px_rgba(6,182,212,0.5)]"
+                      : "bg-gradient-to-t from-emerald-600 via-emerald-500 to-lime-400 shadow-[0_0_16px_-4px_rgba(16,185,129,0.5)]";
+
+                  return (
+                    <div
+                      key={item.dateKey}
+                      className="flex h-full flex-col items-center justify-end gap-1.5"
+                    >
+                      <span className="tabular-nums text-[10px] font-medium text-zinc-400">
+                        {val <= 0
+                          ? "—"
+                          : chartMetric === "water"
+                          ? `${(val / 1000).toFixed(1)}L`
+                          : val.toLocaleString()}
+                      </span>
+                      <div className="flex h-32 w-full items-end justify-center rounded-xl border border-white/[0.04] bg-black/35 p-1">
+                        {val > 0 && (
+                          <div
+                            className={`w-full rounded-lg transition-all duration-500 ${barColor} ${
+                              isSelected
+                                ? "ring-2 ring-white/50"
+                                : "opacity-85 hover:opacity-100"
+                            }`}
+                            style={{ height: `${heightPct}%` }}
+                          />
+                        )}
+                      </div>
+                      <div className="text-center">
+                        <p
+                          className={`text-xs font-semibold ${
+                            isSelected ? "text-white" : "text-zinc-400"
                           }`}
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      )}
+                        >
+                          {item.label}
+                        </p>
+                        {item.hasWorkout && (
+                          <span
+                            title="Workout logged"
+                            className="mx-auto mt-0.5 block h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+                          />
+                        )}
+                      </div>
                     </div>
-                    <div className="text-center">
-                      <p
-                        className={`text-xs font-medium ${
-                          isSelected ? "text-white" : "text-zinc-400"
-                        }`}
-                      >
-                        {item.label}
-                      </p>
-                      {item.hasWorkout && (
-                        <span
-                          title="Workout logged"
-                          className="mx-auto mt-0.5 block h-1.5 w-1.5 rounded-full bg-emerald-400"
-                        />
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
 
         {/* Streak & Personal Records */}
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-5">
+        <div className="glass-card flex flex-col justify-between gap-4 rounded-3xl p-5 sm:p-6 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-base font-semibold text-white">
+              <h3 className="flex items-center gap-2 text-base font-bold tracking-tight text-white">
                 <Trophy className="h-4 w-4 text-amber-400" />
                 Top Lifts &amp; Streak
               </h3>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+              <span className="tabular-nums inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300">
                 <Zap className="h-3.5 w-3.5" />
                 {streak > 0 ? `${streak} day streak` : "Welcome"}
               </span>
@@ -551,26 +641,31 @@ export default function OverviewDashboard({
 
             <div className="mt-4 space-y-2.5">
               {prs.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-400">
+                <div className="rounded-2xl border border-dashed border-white/10 bg-black/25 p-7 text-center text-xs leading-relaxed text-zinc-400">
                   No lifts recorded yet. Log weighted sets in Workouts to
                   automatically track your Personal Records.
                 </div>
               ) : (
-                prs.slice(0, 4).map((pr) => (
+                prs.slice(0, 4).map((pr, idx) => (
                   <div
                     key={pr.exercise}
-                    className="flex items-center justify-between rounded-xl border border-zinc-800/70 bg-zinc-950/60 px-3.5 py-2.5"
+                    className="flex items-center justify-between rounded-2xl border border-white/[0.06] bg-black/30 px-3.5 py-2.5 transition hover:border-white/[0.12]"
                   >
-                    <div>
-                      <p className="text-sm font-medium text-zinc-100">
-                        {pr.exercise}
-                      </p>
-                      <p className="text-[11px] text-zinc-500">
-                        {formatShortDate(pr.date)}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-[11px] font-bold text-amber-300">
+                        #{idx + 1}
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-zinc-100">
+                          {pr.exercise}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">
+                          {formatShortDate(pr.date)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-bold text-emerald-400">
+                    <div className="tabular-nums text-right">
+                      <p className="text-sm font-extrabold text-emerald-400">
                         {pr.maxWeight} {goals.weightUnit}
                       </p>
                       <p className="text-[11px] text-zinc-400">{pr.reps} reps</p>
@@ -584,10 +679,10 @@ export default function OverviewDashboard({
           <button
             type="button"
             onClick={() => onNavigate("progress")}
-            className="flex w-full items-center justify-between rounded-xl bg-zinc-800/70 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+            className="group flex w-full items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
           >
             <span>Body weight &amp; goal settings</span>
-            <ArrowRight className="h-3.5 w-3.5 text-violet-400" />
+            <ArrowRight className="h-3.5 w-3.5 text-violet-400 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
       </div>

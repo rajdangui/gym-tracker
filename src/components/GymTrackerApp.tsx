@@ -63,31 +63,48 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   accent: string;
+  activeBg: string;
+  dotColor: string;
 }> = [
   {
     id: "overview",
     label: "Overview",
     icon: LayoutDashboard,
     accent: "text-white",
+    activeBg: "bg-white/[0.08] text-white ring-1 ring-white/10",
+    dotColor: "bg-white",
   },
   {
     id: "workout",
     label: "Workouts",
     icon: Dumbbell,
     accent: "text-emerald-400",
+    activeBg: "bg-emerald-500/12 text-white ring-1 ring-emerald-500/25",
+    dotColor: "bg-emerald-400",
   },
   {
     id: "calories",
     label: "Calories",
     icon: Flame,
     accent: "text-orange-400",
+    activeBg: "bg-orange-500/12 text-white ring-1 ring-orange-500/25",
+    dotColor: "bg-orange-400",
   },
-  { id: "water", label: "Water", icon: Droplets, accent: "text-cyan-400" },
+  {
+    id: "water",
+    label: "Water",
+    icon: Droplets,
+    accent: "text-cyan-400",
+    activeBg: "bg-cyan-500/12 text-white ring-1 ring-cyan-500/25",
+    dotColor: "bg-cyan-400",
+  },
   {
     id: "progress",
     label: "Progress",
     icon: TrendingUp,
     accent: "text-violet-400",
+    activeBg: "bg-violet-500/12 text-white ring-1 ring-violet-500/25",
+    dotColor: "bg-violet-400",
   },
 ];
 
@@ -122,7 +139,6 @@ export default function GymTrackerApp() {
           setSession(pushed.session);
           setLastSyncedAt(pushed.updatedAtMs);
         } else if (hasAnyTrackerData(localSnapshot)) {
-          // Only push initial cloud doc if user actually logged something locally
           const pushed = await pushCloudState(activeSession, localSnapshot);
           setSession(pushed.session);
           setLastSyncedAt(pushed.updatedAtMs);
@@ -290,32 +306,41 @@ export default function GymTrackerApp() {
 
   if (!mounted) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400">
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <Dumbbell className="h-5 w-5 animate-pulse text-emerald-400" />
-          <span>Loading IronPulse...</span>
+      <div className="flex min-h-screen items-center justify-center text-zinc-400">
+        <div className="glass-card flex items-center gap-3 rounded-2xl px-5 py-3.5 text-sm font-medium">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950">
+            <Dumbbell className="h-4 w-4 animate-pulse" />
+          </div>
+          <span className="text-zinc-200">Loading IronPulse...</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen text-zinc-100">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-zinc-800/80 bg-zinc-950/95 p-5 lg:flex">
-        <div className="flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
-            <Dumbbell className="h-5 w-5" />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] flex-col border-r border-white/[0.06] bg-[#08080c]/90 p-5 backdrop-blur-xl lg:flex">
+        {/* Brand */}
+        <div className="flex items-center gap-3.5 px-1.5">
+          <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 via-teal-400 to-cyan-500 text-zinc-950 shadow-[0_0_24px_-4px_rgba(52,211,153,0.55)]">
+            <Dumbbell className="h-5 w-5 stroke-[2.4]" />
           </div>
           <div>
-            <h1 className="text-base font-bold tracking-tight text-white">
+            <h1 className="text-base font-extrabold tracking-tight text-white">
               IronPulse
             </h1>
-            <p className="text-[11px] text-zinc-500">Gym · Water · Calories</p>
+            <p className="text-[11px] font-medium tracking-wide text-zinc-500">
+              PERFORMANCE OS
+            </p>
           </div>
         </div>
 
+        {/* Navigation */}
         <nav className="mt-8 flex-1 space-y-1.5">
+          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+            Workspace
+          </p>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -324,30 +349,36 @@ export default function GymTrackerApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                className={`group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 ${
                   active
-                    ? "bg-zinc-900 text-white shadow-sm ring-1 ring-zinc-800"
-                    : "text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-200"
+                    ? item.activeBg
+                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${active ? item.accent : "text-zinc-500"}`}
+                  className={`h-4 w-4 transition-transform duration-200 group-hover:scale-105 ${
+                    active ? item.accent : "text-zinc-500 group-hover:text-zinc-300"
+                  }`}
                 />
                 <span>{item.label}</span>
+                {active && (
+                  <span
+                    className={`ml-auto h-1.5 w-1.5 rounded-full ${item.dotColor}`}
+                  />
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="space-y-3">
-          {/* Install App Card */}
+        {/* Bottom Utility Stack */}
+        <div className="space-y-2.5 pt-4">
           <PwaInstallButton variant="sidebar" />
 
-          {/* Cloud Sync Card */}
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="flex w-full items-center justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-3.5 text-left transition hover:border-emerald-500/40"
+            className="glass-card glass-card-hover flex w-full items-center justify-between rounded-2xl p-3.5 text-left"
           >
             <div className="min-w-0 flex-1 pr-2">
               <p className="truncate text-xs font-semibold text-white">
@@ -366,7 +397,9 @@ export default function GymTrackerApp() {
               </p>
             </div>
             {!session ? (
-              <Cloud className="h-4 w-4 shrink-0 text-emerald-400" />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <Cloud className="h-4 w-4" />
+              </div>
             ) : syncStatus === "syncing" ? (
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-400" />
             ) : syncStatus === "error" ? (
@@ -376,84 +409,88 @@ export default function GymTrackerApp() {
             )}
           </button>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+          <div className="glass-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-zinc-400">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
                 {streak > 0 ? "Active Streak" : "Status"}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300 tabular-nums">
                 {streak > 0 ? (
                   <>
-                    <Zap className="h-3.5 w-3.5" />
+                    <Zap className="h-3 w-3" />
                     {streak}d
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3 w-3" />
                     Welcome
                   </>
                 )}
               </span>
             </div>
-            <p className="mt-1.5 text-[11px] text-zinc-500">
+            <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
               {streak > 0
-                ? "Keep logging daily to build your streak."
-                : "Add your first workout, meal, or water entry to begin."}
+                ? "Keep logging daily to grow your consistency streak."
+                : "Log your first workout, meal, or drink to start tracking."}
             </p>
           </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="pb-24 lg:pb-10 lg:pl-64">
-        {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="pb-28 lg:pb-12 lg:pl-[272px]">
+        {/* Sticky Frosted Header */}
+        <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#060609]/75 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
             {/* Mobile Brand */}
             <div className="flex items-center gap-2.5 lg:hidden">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950">
-                <Dumbbell className="h-4 w-4" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 shadow-md shadow-emerald-500/20">
+                <Dumbbell className="h-4 w-4 stroke-[2.4]" />
               </div>
-              <span className="text-sm font-bold text-white">IronPulse</span>
+              <span className="text-sm font-extrabold tracking-tight text-white">
+                IronPulse
+              </span>
             </div>
 
-            {/* Date Switcher */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
-                aria-label="Previous day"
-                className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-300 transition hover:bg-zinc-800"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
+            {/* Date Switcher Pill */}
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center rounded-xl border border-white/[0.08] bg-zinc-900/75 p-1 shadow-inner">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
+                  aria-label="Previous day"
+                  className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/[0.07] hover:text-white"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
 
-              <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white sm:text-sm">
-                <Calendar className="h-4 w-4 text-emerald-400" />
-                <span>{formatDisplayDate(selectedDate)}</span>
+                <div className="flex items-center gap-2 px-3 py-1 text-xs font-semibold text-white sm:text-sm">
+                  <Calendar className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>{formatDisplayDate(selectedDate)}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
+                  aria-label="Next day"
+                  className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/[0.07] hover:text-white"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
-                aria-label="Next day"
-                className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-300 transition hover:bg-zinc-800"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
 
               {!isToday && (
                 <button
                   type="button"
                   onClick={() => setSelectedDate(getTodayKey())}
-                  className="rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
+                  className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
                 >
                   Today
                 </button>
               )}
             </div>
 
-            {/* Right Controls: PWA Install + Cloud Sync + Live Pills */}
+            {/* Right Controls */}
             <div className="flex items-center gap-2">
               <PwaInstallButton />
 
@@ -468,7 +505,7 @@ export default function GymTrackerApp() {
 
               <div className="hidden items-center gap-2 md:flex">
                 {!hasStarted ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300">
                     <Sparkles className="h-3.5 w-3.5" />
                     Welcome · Ready to track
                   </span>
@@ -477,20 +514,20 @@ export default function GymTrackerApp() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("calories")}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-3.5 py-1.5 text-xs font-semibold text-orange-300 tabular-nums transition hover:bg-orange-500/20"
                     >
                       <Flame className="h-3.5 w-3.5" />
                       {currentDay.foodEntries.length > 0
                         ? `${todayTotals.calories} kcal`
-                        : "—"}{" "}
+                        : "—"}
                       {state.goals.calories !== null
-                        ? `/ ${state.goals.calories} kcal`
+                        ? ` / ${state.goals.calories}`
                         : ""}
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab("water")}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-semibold text-cyan-300 tabular-nums transition hover:bg-cyan-500/20"
                     >
                       <Droplets className="h-3.5 w-3.5" />
                       {currentDay.waterEntries.length > 0
@@ -504,8 +541,11 @@ export default function GymTrackerApp() {
           </div>
         </header>
 
-        {/* Active View */}
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        {/* Active View Container */}
+        <main
+          key={activeTab}
+          className="animate-view-in mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        >
           {activeTab === "overview" && (
             <OverviewDashboard
               state={state}
@@ -562,9 +602,9 @@ export default function GymTrackerApp() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-800/90 bg-zinc-950/95 px-2 py-2 backdrop-blur-md lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+      {/* Floating Glass Mobile Bottom Dock */}
+      <nav className="fixed inset-x-0 bottom-3 z-30 px-3 lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -573,12 +613,17 @@ export default function GymTrackerApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition ${
-                  active ? "bg-zinc-900 text-white" : "text-zinc-500"
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition-all ${
+                  active ? "bg-white/[0.09] text-white" : "text-zinc-500"
                 }`}
               >
                 <Icon className={`h-4 w-4 ${active ? item.accent : ""}`} />
                 <span>{item.label}</span>
+                {active && (
+                  <span
+                    className={`absolute -top-0.5 h-1 w-4 rounded-full ${item.dotColor}`}
+                  />
+                )}
               </button>
             );
           })}
