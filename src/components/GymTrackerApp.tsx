@@ -15,6 +15,7 @@ import {
   Loader2,
   Sparkles,
   TrendingUp,
+  User,
   Zap,
 } from "lucide-react";
 import type {
@@ -24,6 +25,7 @@ import type {
   NavTab,
   TrackerState,
   UserGoals,
+  UserProfile,
   WorkoutLog,
 } from "@/types/tracker";
 import type { AgentAction } from "@/lib/agent-types";
@@ -62,6 +64,7 @@ import WaterTracker from "./WaterTracker";
 import ProgressSettings from "./ProgressSettings";
 import AuthCloudModal from "./AuthCloudModal";
 import PwaInstallButton from "./PwaInstallButton";
+import ProfileCalculators from "./ProfileCalculators";
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -110,6 +113,14 @@ const NAV_ITEMS: Array<{
     accent: "text-violet-400",
     activeBg: "bg-violet-500/12 text-white ring-1 ring-violet-500/25",
     dotColor: "bg-violet-400",
+  },
+  {
+    id: "profile",
+    label: "Profile",
+    icon: User,
+    accent: "text-sky-400",
+    activeBg: "bg-sky-500/12 text-white ring-1 ring-sky-500/25",
+    dotColor: "bg-sky-400",
   },
 ];
 
@@ -336,6 +347,10 @@ export default function GymTrackerApp() {
 
   const handleUpdateGoals = (goals: UserGoals) => {
     setState((prev) => ({ ...prev, goals }));
+  };
+
+  const handleUpdateProfile = (profile: UserProfile) => {
+    setState((prev) => ({ ...prev, profile }));
   };
 
   const handleToggleReminders = (enabled: boolean) => {
@@ -800,12 +815,22 @@ export default function GymTrackerApp() {
               onResetAll={handleResetAll}
             />
           )}
+
+          {activeTab === "profile" && (
+            <ProfileCalculators
+              state={state}
+              currentBodyWeight={currentDay.bodyWeight}
+              onSaveBodyWeight={handleSaveBodyWeight}
+              onUpdateGoals={handleUpdateGoals}
+              onUpdateProfile={handleUpdateProfile}
+            />
+          )}
         </main>
       </div>
 
       {/* Floating Glass Mobile Bottom Dock */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 px-3 lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 px-2 lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;

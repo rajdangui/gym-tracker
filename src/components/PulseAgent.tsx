@@ -57,6 +57,10 @@ const TAB_PROMPTS: Record<NavTab, string[]> = {
     "Hey!! Wanna talk about this with me?",
     "Want me to set your calorie, protein & weight targets?",
   ],
+  profile: [
+    "Hey!! Wanna talk about this with me?",
+    "Tell me your stats & I can help set your targets!",
+  ],
 };
 
 const QUICK_SUGGESTIONS: Record<NavTab, string[]> = {
@@ -84,6 +88,11 @@ const QUICK_SUGGESTIONS: Record<NavTab, string[]> = {
     "Set my goal to 2200 kcal, 160g protein, 3L water",
     "Log my weight as 75.5 kg",
     "Set target weight to 72 kg",
+  ],
+  profile: [
+    "Set my goal to 2200 kcal, 160g protein, 3L water",
+    "Log my weight as 75.5 kg",
+    "Open overview",
   ],
 };
 

@@ -11,7 +11,36 @@ export type MuscleGroup =
 
 export type MealCategory = "Breakfast" | "Lunch" | "Dinner" | "Snacks";
 
-export type NavTab = "overview" | "workout" | "calories" | "water" | "progress";
+export type NavTab =
+  | "overview"
+  | "workout"
+  | "calories"
+  | "water"
+  | "progress"
+  | "profile";
+
+export type BiologicalSex = "male" | "female";
+
+export type ActivityLevel =
+  | "sedentary"
+  | "light"
+  | "moderate"
+  | "active"
+  | "very_active";
+
+export type FitnessGoalType = "lose" | "maintain" | "gain";
+
+export interface UserProfile {
+  name: string | null;
+  age: number | null;
+  sex: BiologicalSex | null;
+  heightCm: number | null;
+  activityLevel: ActivityLevel | null;
+  fitnessGoal: FitnessGoalType | null;
+  neckCm: number | null;
+  waistCm: number | null;
+  hipCm: number | null;
+}
 
 export interface ExerciseSet {
   id: string;
@@ -86,6 +115,7 @@ export interface TrackerState {
   goals: UserGoals;
   days: Record<string, DayLog>;
   waterPlan?: WaterPlan | null;
+  profile?: UserProfile;
 }
 
 export interface WorkoutTemplate {

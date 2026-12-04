@@ -1,5 +1,5 @@
 import type { DayLog, TrackerState } from "@/types/tracker";
-import { EMPTY_GOALS, hasAnyTrackerData } from "./storage";
+import { EMPTY_GOALS, EMPTY_PROFILE, hasAnyTrackerData } from "./storage";
 
 const AUTH_STORAGE_KEY = "ironpulse_firebase_auth_v1";
 
@@ -339,6 +339,7 @@ export async function pullCloudState(
       goals: { ...EMPTY_GOALS, ...(parsed.goals ?? {}) },
       days: parsed.days ?? {},
       waterPlan: parsed.waterPlan ?? null,
+      profile: { ...EMPTY_PROFILE, ...(parsed.profile ?? {}) },
     },
     updatedAtMs,
     session: valid,
@@ -422,5 +423,10 @@ export function mergeCloudAndLocalStates(
     },
     days: mergedDays,
     waterPlan: cloud.waterPlan ?? local.waterPlan ?? null,
+    profile: {
+      ...EMPTY_PROFILE,
+      ...(local.profile ?? {}),
+      ...(cloud.profile ?? {}),
+    },
   };
 }

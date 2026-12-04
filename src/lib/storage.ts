@@ -1,8 +1,20 @@
-import type { DayLog, TrackerState, UserGoals } from "@/types/tracker";
+import type { DayLog, TrackerState, UserGoals, UserProfile } from "@/types/tracker";
 import { getTodayKey, shiftDateKey } from "./date";
 
 // v2 key ensures any previously auto-seeded demo data is ignored and starts completely empty
 export const STORAGE_KEY = "ironpulse_gym_tracker_v2";
+
+export const EMPTY_PROFILE: UserProfile = {
+  name: null,
+  age: null,
+  sex: null,
+  heightCm: null,
+  activityLevel: null,
+  fitnessGoal: null,
+  neckCm: null,
+  waistCm: null,
+  hipCm: null,
+};
 
 export const EMPTY_GOALS: UserGoals = {
   calories: null,
@@ -30,6 +42,7 @@ export function createEmptyState(): TrackerState {
     goals: { ...EMPTY_GOALS },
     days: {},
     waterPlan: null,
+    profile: { ...EMPTY_PROFILE },
   };
 }
 
@@ -47,6 +60,7 @@ export function loadTrackerState(): TrackerState {
       goals: { ...EMPTY_GOALS, ...(parsed.goals ?? {}) },
       days: parsed.days ?? {},
       waterPlan: parsed.waterPlan ?? null,
+      profile: { ...EMPTY_PROFILE, ...(parsed.profile ?? {}) },
     };
   } catch {
     return createEmptyState();
@@ -84,11 +98,24 @@ export function hasAnyLoggedActivity(days: Record<string, DayLog>): boolean {
   );
 }
 
+export function hasAnyProfileSet(profile: UserProfile | undefined): boolean {
+  if (!profile) return false;
+  return (
+    profile.name !== null ||
+    profile.age !== null ||
+    profile.sex !== null ||
+    profile.heightCm !== null ||
+    profile.activityLevel !== null ||
+    profile.fitnessGoal !== null
+  );
+}
+
 export function hasAnyTrackerData(state: TrackerState): boolean {
   return (
     hasAnyGoalsSet(state.goals) ||
     hasAnyLoggedActivity(state.days) ||
-    Boolean(state.waterPlan)
+    Boolean(state.waterPlan) ||
+    hasAnyProfileSet(state.profile)
   );
 }
 
