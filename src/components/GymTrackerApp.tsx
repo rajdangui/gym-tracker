@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  CloudOff,
   Droplets,
   Dumbbell,
   Flame,
   LayoutDashboard,
+  Loader2,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -25,9 +29,20 @@ import {
   computeActiveStreak,
   createEmptyDay,
   getDayTotals,
+  isLocalDemoUntouched,
   loadTrackerState,
+  markLocalAsUserEdited,
   saveTrackerState,
 } from "@/lib/storage";
+import {
+  type CloudAuthSession,
+  type SyncStatus,
+  loadSavedSession,
+  mergeCloudAndLocalStates,
+  pullCloudState,
+  pushCloudState,
+  signOutCloud,
+} from "@/lib/firebase-cloud";
 import { createDemoState } from "@/lib/presets";
 import {
   formatDisplayDate,
@@ -41,6 +56,8 @@ import WorkoutTracker from "./WorkoutTracker";
 import CalorieTracker from "./CalorieTracker";
 import WaterTracker from "./WaterTracker";
 import ProgressSettings from "./ProgressSettings";
+import AuthCloudModal from "./AuthCloudModal";
+import PwaInstallButton from "./PwaInstallButton";
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -64,22 +81,116 @@ export default function GymTrackerApp() {
     days: {},
   });
 
+  // Cloud Auth & Sync State
+  const [session, setSession] = useState<CloudAuthSession | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("offline-guest");
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const stateRef = useRef<TrackerState>(state);
+  stateRef.current = state;
+  const skipNextCloudPushRef = useRef(false);
+
+  const syncWithCloudAccount = useCallback(
+    async (activeSession: CloudAuthSession, localSnapshot: TrackerState) => {
+      setSyncStatus("syncing");
+      try {
+        const remote = await pullCloudState(activeSession);
+        if (remote) {
+          const merged = mergeCloudAndLocalStates(
+            remote.state,
+            localSnapshot,
+            isLocalDemoUntouched()
+          );
+          skipNextCloudPushRef.current = true;
+          markLocalAsUserEdited();
+          setState(merged);
+          saveTrackerState(merged);
+
+          const pushed = await pushCloudState(remote.session, merged);
+          setSession(pushed.session);
+          setLastSyncedAt(pushed.updatedAtMs);
+        } else {
+          // First-time cloud user: upload current local data
+          const pushed = await pushCloudState(activeSession, localSnapshot);
+          setSession(pushed.session);
+          setLastSyncedAt(pushed.updatedAtMs);
+        }
+        setSyncStatus("synced");
+      } catch {
+        setSyncStatus("error");
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     const loaded = loadTrackerState();
     setState(loaded);
     setSelectedDate(getTodayKey());
     setMounted(true);
-  }, []);
+
+    const existingSession = loadSavedSession();
+    if (existingSession) {
+      setSession(existingSession);
+      syncWithCloudAccount(existingSession, loaded);
+    }
+  }, [syncWithCloudAccount]);
 
   useEffect(() => {
     if (!mounted) return;
     saveTrackerState(state);
-  }, [state, mounted]);
+
+    if (!session) return;
+    if (skipNextCloudPushRef.current) {
+      skipNextCloudPushRef.current = false;
+      return;
+    }
+
+    setSyncStatus("syncing");
+    const timer = window.setTimeout(async () => {
+      try {
+        const pushed = await pushCloudState(session, state);
+        setSession(pushed.session);
+        setLastSyncedAt(pushed.updatedAtMs);
+        setSyncStatus("synced");
+      } catch {
+        setSyncStatus("error");
+      }
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [state, mounted, session]);
+
+  // Pull latest cloud state when switching back to this browser tab / phone app
+  useEffect(() => {
+    if (!session) return;
+    const onVisibilityChange = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const remote = await pullCloudState(session);
+        if (remote && (!lastSyncedAt || remote.updatedAtMs > lastSyncedAt)) {
+          skipNextCloudPushRef.current = true;
+          setState(remote.state);
+          saveTrackerState(remote.state);
+          setSession(remote.session);
+          setLastSyncedAt(remote.updatedAtMs);
+          setSyncStatus("synced");
+        }
+      } catch {
+        // Keep working offline cleanly
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [session, lastSyncedAt]);
 
   const currentDay: DayLog =
     state.days[selectedDate] ?? createEmptyDay(selectedDate);
 
   const updateCurrentDay = (updater: (day: DayLog) => DayLog) => {
+    markLocalAsUserEdited();
     setState((prev) => {
       const existing = prev.days[selectedDate] ?? createEmptyDay(selectedDate);
       return {
@@ -138,16 +249,36 @@ export default function GymTrackerApp() {
   };
 
   const handleUpdateGoals = (goals: UserGoals) => {
+    markLocalAsUserEdited();
     setState((prev) => ({ ...prev, goals }));
   };
 
   const handleLoadDemo = () => {
+    markLocalAsUserEdited();
     setState((prev) => createDemoState(prev.goals));
     setSelectedDate(getTodayKey());
   };
 
   const handleResetAll = () => {
+    markLocalAsUserEdited();
     setState((prev) => ({ goals: prev.goals, days: {} }));
+  };
+
+  const handleAuthenticated = async (nextSession: CloudAuthSession) => {
+    setSession(nextSession);
+    await syncWithCloudAccount(nextSession, stateRef.current);
+  };
+
+  const handleSignOut = () => {
+    signOutCloud();
+    setSession(null);
+    setSyncStatus("offline-guest");
+    setLastSyncedAt(null);
+  };
+
+  const handleManualSync = async () => {
+    if (!session) return;
+    await syncWithCloudAccount(session, stateRef.current);
   };
 
   const streak = computeActiveStreak(state.days);
@@ -205,17 +336,54 @@ export default function GymTrackerApp() {
           })}
         </nav>
 
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-400">Active Streak</span>
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
-              <Zap className="h-3.5 w-3.5" />
-              {streak}d
-            </span>
+        <div className="space-y-3">
+          {/* Cloud Sync Card */}
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="flex w-full items-center justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-3.5 text-left transition hover:border-emerald-500/40"
+          >
+            <div className="min-w-0 flex-1 pr-2">
+              <p className="truncate text-xs font-semibold text-white">
+                {session
+                  ? session.displayName || session.email
+                  : "Sign In to Cloud"}
+              </p>
+              <p className="truncate text-[11px] text-zinc-400">
+                {!session
+                  ? "Sync across phone & PC"
+                  : syncStatus === "syncing"
+                  ? "Syncing to cloud..."
+                  : syncStatus === "error"
+                  ? "Saved locally (offline)"
+                  : "Cloud synced"}
+              </p>
+            </div>
+            {!session ? (
+              <Cloud className="h-4 w-4 shrink-0 text-emerald-400" />
+            ) : syncStatus === "syncing" ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-400" />
+            ) : syncStatus === "error" ? (
+              <CloudOff className="h-4 w-4 shrink-0 text-amber-400" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            )}
+          </button>
+
+          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-zinc-400">
+                Active Streak
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
+                <Zap className="h-3.5 w-3.5" />
+                {streak}d
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-zinc-500">
+              Log workouts, meals, or water daily to keep your momentum going.
+            </p>
           </div>
-          <p className="mt-1.5 text-[11px] text-zinc-500">
-            Log workouts, meals, or water daily to keep your momentum going.
-          </p>
         </div>
       </aside>
 
@@ -268,24 +436,37 @@ export default function GymTrackerApp() {
               )}
             </div>
 
-            {/* Quick Live Pills (Desktop) */}
-            <div className="hidden items-center gap-2 md:flex">
+            {/* Right Controls: PWA Install + Cloud Sync + Live Pills */}
+            <div className="flex items-center gap-2">
+              <PwaInstallButton />
+
               <button
                 type="button"
-                onClick={() => setActiveTab("calories")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
+                onClick={() => setAuthModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 lg:hidden"
               >
-                <Flame className="h-3.5 w-3.5" />
-                {todayTotals.calories} / {state.goals.calories} kcal
+                <Cloud className="h-3.5 w-3.5" />
+                <span>{session ? "Synced" : "Sign In"}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("water")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
-              >
-                <Droplets className="h-3.5 w-3.5" />
-                {(todayTotals.waterMl / 1000).toFixed(2)}L
-              </button>
+
+              <div className="hidden items-center gap-2 md:flex">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("calories")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/20"
+                >
+                  <Flame className="h-3.5 w-3.5" />
+                  {todayTotals.calories} / {state.goals.calories} kcal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("water")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+                >
+                  <Droplets className="h-3.5 w-3.5" />
+                  {(todayTotals.waterMl / 1000).toFixed(2)}L
+                </button>
+              </div>
             </div>
           </div>
         </header>
@@ -338,7 +519,10 @@ export default function GymTrackerApp() {
               currentBodyWeight={currentDay.bodyWeight}
               onSaveBodyWeight={handleSaveBodyWeight}
               onUpdateGoals={handleUpdateGoals}
-              onImportState={setState}
+              onImportState={(imported) => {
+                markLocalAsUserEdited();
+                setState(imported);
+              }}
               onLoadDemo={handleLoadDemo}
               onResetAll={handleResetAll}
             />
@@ -368,6 +552,18 @@ export default function GymTrackerApp() {
           })}
         </div>
       </nav>
+
+      {/* Firebase Auth & Cloud Sync Modal */}
+      <AuthCloudModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        session={session}
+        syncStatus={syncStatus}
+        lastSyncedAt={lastSyncedAt}
+        onAuthenticated={handleAuthenticated}
+        onSignOut={handleSignOut}
+        onManualSync={handleManualSync}
+      />
     </div>
   );
 }

@@ -3,6 +3,17 @@ import { createDemoState } from "./presets";
 import { getTodayKey, shiftDateKey } from "./date";
 
 export const STORAGE_KEY = "ironpulse_gym_tracker_v1";
+export const DEMO_FLAG_KEY = "ironpulse_is_demo_v1";
+
+export function isLocalDemoUntouched(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(DEMO_FLAG_KEY) === "true";
+}
+
+export function markLocalAsUserEdited(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(DEMO_FLAG_KEY, "false");
+}
 
 export const DEFAULT_GOALS: UserGoals = {
   calories: 2400,
@@ -33,6 +44,7 @@ export function loadTrackerState(): TrackerState {
     if (!raw) {
       const demo = createDemoState(DEFAULT_GOALS);
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+      window.localStorage.setItem(DEMO_FLAG_KEY, "true");
       return demo;
     }
     const parsed = JSON.parse(raw) as Partial<TrackerState>;

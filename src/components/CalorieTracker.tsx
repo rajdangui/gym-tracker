@@ -1,9 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
-import { Flame, Plus, Sparkles, Trash2, Utensils } from "lucide-react";
+import {
+  Flame,
+  Loader2,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Utensils,
+  Wand2,
+} from "lucide-react";
 import type { FoodEntry, MealCategory, UserGoals } from "@/types/tracker";
 import { FOOD_PRESETS } from "@/lib/presets";
+import type { FoodLookupItem, MealEstimateResult } from "@/lib/nutrition-db";
 import { formatTimeNow, generateId } from "@/lib/date";
 
 interface CalorieTrackerProps {
@@ -20,14 +30,32 @@ const MEAL_CATEGORIES: MealCategory[] = [
   "Snacks",
 ];
 
+type LogTab = "search" | "ai" | "manual";
+
 export default function CalorieTracker({
   foodEntries,
   goals,
   onAddFood,
   onDeleteFood,
 }: CalorieTrackerProps) {
-  const [name, setName] = useState("");
+  const [logTab, setLogTab] = useState<LogTab>("search");
   const [meal, setMeal] = useState<MealCategory>("Lunch");
+
+  // Search tab state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<FoodLookupItem[]>([]);
+  const [servingMultiplier, setServingMultiplier] = useState<number>(1);
+
+  // AI Estimator tab state
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [estimating, setEstimating] = useState(false);
+  const [estimateResult, setEstimateResult] =
+    useState<MealEstimateResult | null>(null);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
+
+  // Manual form state
+  const [name, setName] = useState("");
   const [calories, setCalories] = useState("");
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
@@ -41,7 +69,81 @@ export default function CalorieTracker({
   const remaining = goals.calories - totalCalories;
   const pct = Math.min(100, (totalCalories / Math.max(1, goals.calories)) * 100);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return;
+
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/food-lookup?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      setSearchResults(Array.isArray(data?.items) ? data.items : []);
+    } catch {
+      setSearchResults([]);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const logSearchItem = (item: FoodLookupItem) => {
+    const mult = servingMultiplier || 1;
+    const labelSuffix = mult !== 1 ? ` (${mult}x)` : "";
+    onAddFood({
+      id: generateId(),
+      name: `${item.name}${item.brand ? ` · ${item.brand}` : ""}${labelSuffix}`,
+      meal,
+      calories: Math.round(item.calories * mult),
+      protein: Math.round(item.protein * mult),
+      carbs: Math.round(item.carbs * mult),
+      fat: Math.round(item.fat * mult),
+      timestamp: formatTimeNow(),
+    });
+  };
+
+  const handleEstimateMeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const desc = aiPrompt.trim();
+    if (!desc) return;
+
+    setEstimating(true);
+    setEstimateError(null);
+    try {
+      const res = await fetch("/api/estimate-meal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: desc }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.estimate) {
+        setEstimateError(data?.error || "Could not estimate meal.");
+      } else {
+        setEstimateResult(data.estimate as MealEstimateResult);
+      }
+    } catch {
+      setEstimateError("Network error while estimating meal.");
+    } finally {
+      setEstimating(false);
+    }
+  };
+
+  const logEstimatedMeal = () => {
+    if (!estimateResult) return;
+    onAddFood({
+      id: generateId(),
+      name: estimateResult.title,
+      meal,
+      calories: estimateResult.calories,
+      protein: estimateResult.protein,
+      carbs: estimateResult.carbs,
+      fat: estimateResult.fat,
+      timestamp: formatTimeNow(),
+    });
+    setAiPrompt("");
+    setEstimateResult(null);
+  };
+
+  const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     const calNum = Math.max(0, Number(calories) || 0);
@@ -155,103 +257,311 @@ export default function CalorieTracker({
         </div>
       </div>
 
-      {/* Add Food Form & Quick Presets */}
+      {/* Smart Food Logger + Quick Presets */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-7"
-        >
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Utensils className="h-4 w-4 text-orange-400" />
-            Log Meal / Food Item
-          </h3>
+        <div className="space-y-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Mode Switcher */}
+            <div className="flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setLogTab("search")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                  logTab === "search"
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Search className="h-3.5 w-3.5 text-orange-400" />
+                Food Search
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogTab("ai")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                  logTab === "ai"
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Wand2 className="h-3.5 w-3.5 text-violet-400" />
+                AI Estimator
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogTab("manual")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                  logTab === "manual"
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Utensils className="h-3.5 w-3.5 text-emerald-400" />
+                Custom
+              </button>
+            </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Food name (e.g. Chicken Bowl)"
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-orange-500 sm:col-span-2"
-            />
+            {/* Target Meal Selector */}
             <select
               value={meal}
               onChange={(e) => setMeal(e.target.value as MealCategory)}
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-orange-500"
+              aria-label="Meal category"
+              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-500"
             >
               {MEAL_CATEGORIES.map((m) => (
                 <option key={m} value={m}>
-                  {m}
+                  Log to: {m}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-[11px] text-zinc-400">
-                Calories *
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={calories}
-                onChange={(e) => setCalories(e.target.value)}
-                placeholder="kcal"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-zinc-400">
-                Protein (g)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={protein}
-                onChange={(e) => setProtein(e.target.value)}
-                placeholder="0"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-zinc-400">
-                Carbs (g)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={carbs}
-                onChange={(e) => setCarbs(e.target.value)}
-                placeholder="0"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-zinc-400">
-                Fat (g)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={fat}
-                onChange={(e) => setFat(e.target.value)}
-                placeholder="0"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
-              />
-            </div>
-          </div>
+          {/* TAB 1: GLOBAL & INDIAN FOOD SEARCH */}
+          {logTab === "search" && (
+            <div className="space-y-3">
+              <form onSubmit={handleSearch} className="flex gap-2">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search foods (e.g. chicken breast, roti, paneer, oats, yogurt)..."
+                  className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-orange-500"
+                />
+                <button
+                  type="submit"
+                  disabled={searching}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-orange-400 disabled:opacity-60"
+                >
+                  {searching ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Search className="h-4 w-4" />
+                  )}
+                  Search
+                </button>
+              </form>
 
-          <button
-            type="submit"
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-orange-400"
-          >
-            <Plus className="h-4 w-4" />
-            Add to {meal}
-          </button>
-        </form>
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
+                <span>Portion size:</span>
+                {[0.5, 1, 1.5, 2].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setServingMultiplier(m)}
+                    className={`rounded-lg px-2 py-0.5 font-semibold transition ${
+                      servingMultiplier === m
+                        ? "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40"
+                        : "bg-zinc-950 text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {m}x
+                  </button>
+                ))}
+              </div>
+
+              <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                {searchResults.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-zinc-500">
+                    Search thousands of foods (Open Food Facts + Indian &amp; gym
+                    staples) to log macros in one click.
+                  </p>
+                ) : (
+                  searchResults.map((item) => {
+                    const cals = Math.round(item.calories * servingMultiplier);
+                    const p = Math.round(item.protein * servingMultiplier);
+                    const c = Math.round(item.carbs * servingMultiplier);
+                    const f = Math.round(item.fat * servingMultiplier);
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/70 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-white">
+                            {item.name}
+                            {item.brand && (
+                              <span className="ml-1.5 font-normal text-zinc-400">
+                                · {item.brand}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-zinc-500">
+                            {item.servingLabel} ({servingMultiplier}x) · P {p}g · C{" "}
+                            {c}g · F {f}g
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => logSearchItem(item)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-orange-500/15 px-3 py-1.5 text-xs font-semibold text-orange-300 transition hover:bg-orange-500 hover:text-zinc-950"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          {cals} kcal
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: AI MEAL ESTIMATOR */}
+          {logTab === "ai" && (
+            <div className="space-y-3">
+              <form onSubmit={handleEstimateMeal} className="space-y-2.5">
+                <textarea
+                  rows={2}
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Describe your meal in plain English (e.g. '2 rotis, 1 bowl dal tadka, 150g grilled chicken breast and 1 banana')..."
+                  className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                />
+                <button
+                  type="submit"
+                  disabled={estimating}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-500 py-2.5 text-xs font-semibold text-white transition hover:bg-violet-400 disabled:opacity-60"
+                >
+                  {estimating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-4 w-4" />
+                  )}
+                  Estimate Calories &amp; Macros
+                </button>
+              </form>
+
+              {estimateError && (
+                <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                  {estimateError}
+                </p>
+              )}
+
+              {estimateResult && (
+                <div className="space-y-3 rounded-xl border border-violet-500/30 bg-zinc-950/80 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-white">
+                        {estimateResult.title}
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        Total: {estimateResult.calories} kcal · P{" "}
+                        {estimateResult.protein}g · C {estimateResult.carbs}g · F{" "}
+                        {estimateResult.fat}g
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={logEstimatedMeal}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Log to {meal}
+                    </button>
+                  </div>
+
+                  {estimateResult.items.length > 0 && (
+                    <ul className="divide-y divide-zinc-800/70 border-t border-zinc-800/80 pt-2 text-[11px] text-zinc-300">
+                      {estimateResult.items.map((it, idx) => (
+                        <li
+                          key={`${it.name}-${idx}`}
+                          className="flex items-center justify-between py-1"
+                        >
+                          <span>
+                            {it.name}{" "}
+                            <span className="text-zinc-500">({it.portion})</span>
+                          </span>
+                          <span className="font-medium text-zinc-200">
+                            {it.calories} kcal · P{it.protein}g
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: MANUAL CUSTOM FOOD FORM */}
+          {logTab === "manual" && (
+            <form onSubmit={handleManualSubmit} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Food name (e.g. Homemade Protein Smoothie)"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white outline-none focus:border-orange-500"
+              />
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Calories *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={calories}
+                    onChange={(e) => setCalories(e.target.value)}
+                    placeholder="kcal"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Protein (g)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={protein}
+                    onChange={(e) => setProtein(e.target.value)}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Carbs (g)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={carbs}
+                    onChange={(e) => setCarbs(e.target.value)}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Fat (g)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={fat}
+                    onChange={(e) => setFat(e.target.value)}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-orange-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-orange-400"
+              >
+                <Plus className="h-4 w-4" />
+                Add to {meal}
+              </button>
+            </form>
+          )}
+        </div>
 
         {/* Quick Presets */}
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-5 lg:col-span-5">
@@ -259,7 +569,7 @@ export default function CalorieTracker({
             <Sparkles className="h-4 w-4 text-amber-400" />
             1-Click Fitness Meals
           </h3>
-          <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
+          <div className="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
             {FOOD_PRESETS.map((preset) => (
               <button
                 key={preset.id}

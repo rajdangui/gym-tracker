@@ -1,0 +1,83 @@
+import { NextRequest, NextResponse } from "next/server";
+import { type FoodLookupItem, searchLocalFoods } from "@/lib/nutrition-db";
+
+const OFF_HEADERS = {
+  "User-Agent": "IronPulseGymTracker/1.0 (https://gym-tracker-xi-umber.vercel.app)",
+};
+
+interface OpenFoodFactsProduct {
+  code?: string;
+  product_name?: string;
+  brands?: string;
+  serving_size?: string;
+  nutriments?: Record<string, number | undefined>;
+}
+
+function mapOffProduct(p: OpenFoodFactsProduct): FoodLookupItem | null {
+  const name = p.product_name?.trim();
+  if (!name) return null;
+
+  const n = p.nutriments ?? {};
+  const hasServing = typeof n["energy-kcal_serving"] === "number";
+
+  const calories = Math.round(
+    (hasServing ? n["energy-kcal_serving"] : n["energy-kcal_100g"]) ?? 0
+  );
+  if (calories <= 0) return null;
+
+  const protein = Math.round(
+    (hasServing ? n.proteins_serving : n.proteins_100g) ?? 0
+  );
+  const carbs = Math.round(
+    (hasServing ? n.carbohydrates_serving : n.carbohydrates_100g) ?? 0
+  );
+  const fat = Math.round((hasServing ? n.fat_serving : n.fat_100g) ?? 0);
+
+  return {
+    id: `off-${p.code || Math.random().toString(36).slice(2, 9)}`,
+    name,
+    brand: p.brands?.split(",")[0]?.trim() || undefined,
+    servingLabel:
+      hasServing && p.serving_size ? p.serving_size : "per 100g",
+    calories,
+    protein,
+    carbs,
+    fat,
+    source: "openfoodfacts",
+  };
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const query = searchParams.get("q")?.trim();
+
+  if (!query) {
+    return NextResponse.json({ items: [] });
+  }
+
+  const localResults = searchLocalFoods(query);
+  let remoteResults: FoodLookupItem[] = [];
+
+  try {
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+      query
+    )}&search_simple=1&action=process&json=1&page_size=10`;
+    const res = await fetch(url, {
+      headers: OFF_HEADERS,
+      signal: AbortSignal.timeout(4500),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const products = Array.isArray(data?.products) ? data.products : [];
+      remoteResults = products
+        .map((p: OpenFoodFactsProduct) => mapOffProduct(p))
+        .filter((x: FoodLookupItem | null): x is FoodLookupItem => x !== null);
+    }
+  } catch {
+    // Return local curated results immediately if Open Food Facts times out
+  }
+
+  return NextResponse.json({
+    items: [...localResults, ...remoteResults].slice(0, 14),
+  });
+}

@@ -1,0 +1,91 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  type MealEstimateResult,
+  estimateMealLocally,
+} from "@/lib/nutrition-db";
+
+const AI_GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
+const DEFAULT_GATEWAY_MODEL =
+  process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash";
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json()) as { description?: string };
+    const description = body?.description?.trim() ?? "";
+
+    if (!description) {
+      return NextResponse.json(
+        { error: "Please describe what you ate." },
+        { status: 400 }
+      );
+    }
+
+    const gatewayToken =
+      process.env.AI_GATEWAY_API_KEY ||
+      request.headers.get("x-vercel-oidc-token") ||
+      process.env.VERCEL_OIDC_TOKEN;
+
+    if (gatewayToken) {
+      try {
+        const aiRes = await fetch(AI_GATEWAY_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${gatewayToken}`,
+          },
+          body: JSON.stringify({
+            model: DEFAULT_GATEWAY_MODEL,
+            temperature: 0.2,
+            response_format: { type: "json_object" },
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are a sports nutritionist. Estimate realistic calories and macros for the user's meal description. Return ONLY valid JSON with shape: {\"title\": string, \"calories\": number, \"protein\": number, \"carbs\": number, \"fat\": number, \"items\": [{\"name\": string, \"portion\": string, \"calories\": number, \"protein\": number, \"carbs\": number, \"fat\": number}]}. Round all numbers to integers.",
+              },
+              {
+                role: "user",
+                content: description,
+              },
+            ],
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (aiRes.ok) {
+          const payload = await aiRes.json();
+          const content = payload?.choices?.[0]?.message?.content;
+          if (typeof content === "string") {
+            const parsed = JSON.parse(content) as Omit<
+              MealEstimateResult,
+              "provider"
+            >;
+            if (typeof parsed.calories === "number" && parsed.calories > 0) {
+              return NextResponse.json({
+                estimate: {
+                  title: parsed.title || description,
+                  calories: Math.round(parsed.calories),
+                  protein: Math.round(parsed.protein || 0),
+                  carbs: Math.round(parsed.carbs || 0),
+                  fat: Math.round(parsed.fat || 0),
+                  items: Array.isArray(parsed.items) ? parsed.items : [],
+                  provider: "ai-gateway",
+                } satisfies MealEstimateResult,
+              });
+            }
+          }
+        }
+      } catch {
+        // Fall through to deterministic built-in nutrition estimator
+      }
+    }
+
+    const fallback = estimateMealLocally(description);
+    return NextResponse.json({ estimate: fallback });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to estimate meal right now." },
+      { status: 500 }
+    );
+  }
+}
