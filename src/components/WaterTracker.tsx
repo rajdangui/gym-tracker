@@ -72,7 +72,7 @@ export default function WaterTracker({
           />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row">
             {/* Sleek Glass Hydration Cylinder */}
-            <div className="relative flex h-56 w-36 shrink-0 flex-col items-center justify-end overflow-hidden rounded-[28px] border border-cyan-400/35 bg-black/60 shadow-[inset_0_2px_20px_rgba(0,0,0,0.85),0_0_28px_-8px_rgba(6,182,212,0.35)]">
+            <div className="relative flex h-44 w-28 shrink-0 flex-col items-center justify-end overflow-hidden rounded-[26px] border border-cyan-400/35 bg-black/60 shadow-[inset_0_2px_20px_rgba(0,0,0,0.85),0_0_28px_-8px_rgba(6,182,212,0.35)] sm:h-56 sm:w-36 sm:rounded-[28px]">
               {/* Liquid fill */}
               <div
                 className="relative w-full bg-gradient-to-t from-cyan-700 via-cyan-500 to-sky-400 transition-all duration-500"
@@ -157,7 +157,7 @@ export default function WaterTracker({
                     key={item.amountMl}
                     type="button"
                     onClick={() => onAddWater(item.amountMl)}
-                    className="flex items-center justify-between rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-2.5 text-left transition hover:border-cyan-400/45 hover:bg-cyan-500/20 active:scale-95"
+                    className="flex items-center justify-between rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-3 text-left transition hover:border-cyan-400/45 hover:bg-cyan-500/20 active:scale-95"
                   >
                     <div>
                       <p className="tabular-nums text-xs font-bold text-white">
@@ -173,12 +173,13 @@ export default function WaterTracker({
               <form onSubmit={handleCustomSubmit} className="flex gap-2">
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={50}
                   max={5000}
                   step={50}
                   value={customMl}
                   onChange={(e) => setCustomMl(e.target.value)}
-                  className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-sm text-white outline-none transition focus:border-cyan-500"
+                  className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-cyan-500"
                   placeholder="Custom amount (e.g. 300 ml)"
                 />
                 <button

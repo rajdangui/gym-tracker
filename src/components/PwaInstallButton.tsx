@@ -143,16 +143,17 @@ export default function PwaInstallButton({
         <button
           type="button"
           onClick={handleInstallClick}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/25"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/25"
         >
           <Download className="h-3.5 w-3.5" />
-          <span>Install App</span>
+          <span className="sm:hidden">Install</span>
+          <span className="hidden sm:inline">Install App</span>
         </button>
       )}
 
       {showGuideModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-4 backdrop-blur-sm sm:items-center">
-          <div className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="safe-bottom relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl sm:rounded-2xl">
             <button
               type="button"
               onClick={() => setShowGuideModal(false)}

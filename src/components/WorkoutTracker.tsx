@@ -223,14 +223,14 @@ export default function WorkoutTracker({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-white/[0.08] bg-black/40 p-1">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <div className="grid w-full grid-cols-5 rounded-xl border border-white/[0.08] bg-black/40 p-1 sm:flex sm:w-auto">
               {[30, 60, 90, 120, 180].map((sec) => (
                 <button
                   key={sec}
                   type="button"
                   onClick={() => startTimerWith(sec)}
-                  className={`tabular-nums rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  className={`tabular-nums rounded-lg py-2 text-xs font-semibold transition sm:px-2.5 sm:py-1 ${
                     restPreset === sec && timerRunning
                       ? "bg-emerald-500 text-zinc-950 shadow-sm"
                       : "text-zinc-400 hover:text-white"
@@ -241,34 +241,36 @@ export default function WorkoutTracker({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setTimerRunning((r) => !r)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 active:scale-95"
-            >
-              {timerRunning ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" />
-                  Start
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTimerRunning(false);
-                setRestSeconds(restPreset);
-              }}
-              aria-label="Reset timer"
-              className="rounded-xl border border-white/[0.08] bg-white/[0.05] p-2 text-zinc-300 transition hover:bg-white/[0.1]"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setTimerRunning((r) => !r)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 active:scale-95 sm:flex-initial sm:py-2"
+              >
+                {timerRunning ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    Pause
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    Start
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setRestSeconds(restPreset);
+                }}
+                aria-label="Reset timer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.05] text-zinc-300 transition hover:bg-white/[0.1] sm:h-9 sm:w-9"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
         <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
@@ -377,8 +379,8 @@ export default function WorkoutTracker({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-4 py-2 text-center">
+              <div className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-2.5">
+                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-2 py-2 text-center sm:px-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Sets
                   </p>
@@ -386,22 +388,23 @@ export default function WorkoutTracker({
                     {totalSets > 0 ? `${completedSets}/${totalSets}` : "—"}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-4 py-2 text-center">
+                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-2 py-2 text-center sm:px-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Volume
                   </p>
-                  <p className="tabular-nums text-sm font-extrabold text-white">
+                  <p className="tabular-nums truncate text-sm font-extrabold text-white">
                     {totalVolume > 0
                       ? `${totalVolume.toLocaleString()} ${weightUnit}`
                       : "—"}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-3.5 py-1.5 text-center">
+                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-2 py-1.5 text-center sm:px-3.5">
                   <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                    Duration (m)
+                    Min
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     max={300}
                     value={workout.durationMinutes || ""}
@@ -415,14 +418,14 @@ export default function WorkoutTracker({
                         ),
                       })
                     }
-                    className="tabular-nums w-16 bg-transparent text-center text-sm font-extrabold text-white outline-none"
+                    className="tabular-nums w-full bg-transparent text-center text-sm font-extrabold text-white outline-none sm:w-16"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => onChangeWorkout(null)}
                   title="Clear workout"
-                  className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-400 transition hover:bg-rose-500/20"
+                  className="flex items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-400 transition hover:bg-rose-500/20"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -456,105 +459,95 @@ export default function WorkoutTracker({
                   </button>
                 </div>
 
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-white/[0.07] text-[11px] uppercase tracking-wider text-zinc-500">
-                        <th className="pb-2.5 font-semibold">Set</th>
-                        <th className="pb-2.5 font-semibold">
-                          Weight ({weightUnit})
-                        </th>
-                        <th className="pb-2.5 font-semibold">Reps</th>
-                        <th className="pb-2.5 text-center font-semibold">
-                          Done
-                        </th>
-                        <th className="pb-2.5 text-right font-semibold" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.04]">
-                      {exercise.sets.map((s, idx) => (
-                        <tr
-                          key={s.id}
-                          className={`transition-colors ${
-                            s.completed
-                              ? "bg-emerald-500/[0.06]"
-                              : "hover:bg-white/[0.02]"
-                          }`}
-                        >
-                          <td className="tabular-nums py-2.5 font-bold text-zinc-400">
-                            #{idx + 1}
-                          </td>
-                          <td className="py-2.5 pr-2">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min={0}
-                              value={s.weight === 0 ? "" : s.weight}
-                              placeholder="0"
-                              onChange={(e) =>
-                                updateSet(exercise.id, s.id, {
-                                  weight: Math.max(
-                                    0,
-                                    Number(e.target.value) || 0
-                                  ),
-                                })
+                <div className="mt-4 space-y-1.5">
+                  <div className="grid grid-cols-[28px_1fr_1fr_44px_32px] items-center gap-2 border-b border-white/[0.07] pb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <span>Set</span>
+                    <span>Weight ({weightUnit})</span>
+                    <span>Reps</span>
+                    <span className="text-center">Done</span>
+                    <span />
+                  </div>
+                  <div className="divide-y divide-white/[0.04]">
+                    {exercise.sets.map((s, idx) => (
+                      <div
+                        key={s.id}
+                        className={`grid grid-cols-[28px_1fr_1fr_44px_32px] items-center gap-2 rounded-xl py-2 transition-colors ${
+                          s.completed
+                            ? "bg-emerald-500/[0.06]"
+                            : "hover:bg-white/[0.02]"
+                        }`}
+                      >
+                        <span className="tabular-nums text-xs font-bold text-zinc-400">
+                          #{idx + 1}
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.5"
+                          min={0}
+                          value={s.weight === 0 ? "" : s.weight}
+                          placeholder="0"
+                          onChange={(e) =>
+                            updateSet(exercise.id, s.id, {
+                              weight: Math.max(
+                                0,
+                                Number(e.target.value) || 0
+                              ),
+                            })
+                          }
+                          className="tabular-nums w-full min-w-0 rounded-xl border border-white/[0.08] bg-black/40 px-2.5 py-2 text-sm font-semibold text-white outline-none transition focus:border-emerald-500"
+                        />
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          value={s.reps === 0 ? "" : s.reps}
+                          placeholder="0"
+                          onChange={(e) =>
+                            updateSet(exercise.id, s.id, {
+                              reps: Math.max(
+                                0,
+                                Number(e.target.value) || 0
+                              ),
+                            })
+                          }
+                          className="tabular-nums w-full min-w-0 rounded-xl border border-white/[0.08] bg-black/40 px-2.5 py-2 text-sm font-semibold text-white outline-none transition focus:border-emerald-500"
+                        />
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextCompleted = !s.completed;
+                              updateSet(exercise.id, s.id, {
+                                completed: nextCompleted,
+                              });
+                              if (nextCompleted) {
+                                startTimerWith(restPreset);
                               }
-                              className="tabular-nums w-20 rounded-xl border border-white/[0.08] bg-black/40 px-3 py-1.5 text-sm font-semibold text-white outline-none transition focus:border-emerald-500"
-                            />
-                          </td>
-                          <td className="py-2.5 pr-2">
-                            <input
-                              type="number"
-                              min={0}
-                              value={s.reps === 0 ? "" : s.reps}
-                              placeholder="0"
-                              onChange={(e) =>
-                                updateSet(exercise.id, s.id, {
-                                  reps: Math.max(
-                                    0,
-                                    Number(e.target.value) || 0
-                                  ),
-                                })
-                              }
-                              className="tabular-nums w-20 rounded-xl border border-white/[0.08] bg-black/40 px-3 py-1.5 text-sm font-semibold text-white outline-none transition focus:border-emerald-500"
-                            />
-                          </td>
-                          <td className="py-2.5 text-center">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextCompleted = !s.completed;
-                                updateSet(exercise.id, s.id, {
-                                  completed: nextCompleted,
-                                });
-                                if (nextCompleted) {
-                                  startTimerWith(restPreset);
-                                }
-                              }}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition active:scale-90 ${
-                                s.completed
-                                  ? "border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_rgba(52,211,153,0.45)]"
-                                  : "border-white/15 bg-black/40 text-zinc-500 hover:border-emerald-500/50"
-                              }`}
-                              aria-label="Toggle set completed"
-                            >
-                              <Check className="h-4 w-4 stroke-[2.5]" />
-                            </button>
-                          </td>
-                          <td className="py-2.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => removeSet(exercise.id, s.id)}
-                              className="rounded-lg p-1.5 text-zinc-600 transition hover:bg-white/[0.05] hover:text-rose-400"
-                              aria-label="Delete set"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            }}
+                            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition active:scale-90 ${
+                              s.completed
+                                ? "border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_rgba(52,211,153,0.45)]"
+                                : "border-white/15 bg-black/40 text-zinc-500 hover:border-emerald-500/50"
+                            }`}
+                            aria-label="Toggle set completed"
+                          >
+                            <Check className="h-4 w-4 stroke-[2.5]" />
+                          </button>
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => removeSet(exercise.id, s.id)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-600 transition hover:bg-white/[0.05] hover:text-rose-400"
+                            aria-label="Delete set"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <button
@@ -572,33 +565,35 @@ export default function WorkoutTracker({
           {/* Add Exercise Form */}
           <form
             onSubmit={addExercise}
-            className="glass-card flex flex-wrap items-center gap-3 rounded-3xl border-dashed p-4"
+            className="glass-card flex flex-col gap-3 rounded-3xl border-dashed p-4 sm:flex-row sm:items-center"
           >
             <input
               type="text"
               value={newExerciseName}
               onChange={(e) => setNewExerciseName(e.target.value)}
               placeholder="Add exercise (e.g. Barbell Bench Press)..."
-              className="min-w-[200px] flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-sm text-white outline-none transition focus:border-emerald-500"
+              className="w-full flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-sm text-white outline-none transition focus:border-emerald-500"
             />
-            <select
-              value={newMuscleGroup}
-              onChange={(e) => setNewMuscleGroup(e.target.value as MuscleGroup)}
-              className="rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-zinc-200 outline-none focus:border-emerald-500"
-            >
-              {MUSCLE_GROUPS.map((mg) => (
-                <option key={mg} value={mg} className="bg-zinc-900">
-                  {mg}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105"
-            >
-              <Plus className="h-4 w-4" />
-              Add Exercise
-            </button>
+            <div className="flex gap-2.5">
+              <select
+                value={newMuscleGroup}
+                onChange={(e) => setNewMuscleGroup(e.target.value as MuscleGroup)}
+                className="flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-zinc-200 outline-none focus:border-emerald-500 sm:flex-initial"
+              >
+                {MUSCLE_GROUPS.map((mg) => (
+                  <option key={mg} value={mg} className="bg-zinc-900">
+                    {mg}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 sm:flex-initial"
+              >
+                <Plus className="h-4 w-4" />
+                Add Exercise
+              </button>
+            </div>
           </form>
         </div>
       )}

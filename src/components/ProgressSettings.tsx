@@ -215,6 +215,7 @@ export default function ProgressSettings({
               <div className="relative flex-1">
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
                   min={20}
                   max={300}
@@ -380,6 +381,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               value={goalForm.calories}
               placeholder="Not set (e.g. 2200)"
@@ -395,6 +397,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               value={goalForm.protein}
               placeholder="Not set (e.g. 160)"
@@ -410,6 +413,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               value={goalForm.carbs}
               placeholder="Not set (e.g. 240)"
@@ -425,6 +429,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               value={goalForm.fat}
               placeholder="Not set (e.g. 70)"
@@ -440,6 +445,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               step={100}
               min={100}
               value={goalForm.waterMl}
@@ -456,6 +462,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               max={7}
               value={goalForm.weeklyWorkouts}
@@ -475,6 +482,7 @@ export default function ProgressSettings({
             </label>
             <input
               type="number"
+              inputMode="decimal"
               step="0.5"
               min={1}
               value={goalForm.targetWeight}
@@ -530,7 +538,7 @@ export default function ProgressSettings({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/[0.1]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.1]"
           >
             <Download className="h-3.5 w-3.5" />
             Export JSON
@@ -539,7 +547,7 @@ export default function ProgressSettings({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/[0.1]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.1]"
           >
             <Upload className="h-3.5 w-3.5" />
             Import JSON
@@ -555,7 +563,7 @@ export default function ProgressSettings({
           <button
             type="button"
             onClick={onResetAll}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Clear All Data &amp; Targets

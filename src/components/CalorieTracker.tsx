@@ -302,44 +302,44 @@ export default function CalorieTracker({
       {/* Smart Food Logger + Quick Presets */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="glass-card space-y-4 rounded-3xl p-5 sm:p-6 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             {/* Mode Switcher */}
-            <div className="flex rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs">
+            <div className="grid w-full grid-cols-3 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs sm:flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => setLogTab("search")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition sm:px-3 sm:py-1.5 ${
                   logTab === "search"
                     ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <Search className="h-3.5 w-3.5 text-orange-400" />
-                Food Search
+                <span className="truncate">Food Search</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLogTab("ai")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition sm:px-3 sm:py-1.5 ${
                   logTab === "ai"
                     ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <Wand2 className="h-3.5 w-3.5 text-violet-400" />
-                AI Estimator
+                <span className="truncate">AI Estimator</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLogTab("manual")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition sm:px-3 sm:py-1.5 ${
                   logTab === "manual"
                     ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <Utensils className="h-3.5 w-3.5 text-emerald-400" />
-                Custom
+                <span className="truncate">Custom</span>
               </button>
             </div>
 
@@ -348,7 +348,7 @@ export default function CalorieTracker({
               value={meal}
               onChange={(e) => setMeal(e.target.value as MealCategory)}
               aria-label="Meal category"
-              className="rounded-xl border border-white/[0.08] bg-black/45 px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-500"
+              className="w-full rounded-xl border border-white/[0.08] bg-black/45 px-3 py-2 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-500 sm:w-auto sm:py-1.5"
             >
               {MEAL_CATEGORIES.map((m) => (
                 <option key={m} value={m} className="bg-zinc-900">
@@ -364,10 +364,11 @@ export default function CalorieTracker({
               <form onSubmit={handleSearch} className="flex gap-2">
                 <input
                   type="text"
+                  inputMode="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search foods (e.g. chicken breast, roti, paneer, oats, yogurt)..."
-                  className="flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                  placeholder="Search foods (e.g. chicken, roti, paneer, oats)..."
+                  className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
                 />
                 <button
                   type="submit"
@@ -384,21 +385,23 @@ export default function CalorieTracker({
               </form>
 
               <div className="flex items-center gap-2 text-xs text-zinc-400">
-                <span>Portion size:</span>
-                {[0.5, 1, 1.5, 2].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setServingMultiplier(m)}
-                    className={`tabular-nums rounded-lg px-2.5 py-1 font-semibold transition ${
-                      servingMultiplier === m
-                        ? "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40"
-                        : "bg-black/40 text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    {m}x
-                  </button>
-                ))}
+                <span className="shrink-0">Portion:</span>
+                <div className="flex flex-1 gap-1.5 sm:flex-initial">
+                  {[0.5, 1, 1.5, 2].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setServingMultiplier(m)}
+                      className={`tabular-nums flex-1 rounded-lg py-1.5 font-semibold transition sm:flex-none sm:px-2.5 sm:py-1 ${
+                        servingMultiplier === m
+                          ? "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40"
+                          : "bg-black/40 text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {m}x
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
@@ -545,6 +548,7 @@ export default function CalorieTracker({
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     required
                     min={1}
                     value={calories}
@@ -559,6 +563,7 @@ export default function CalorieTracker({
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={protein}
                     onChange={(e) => setProtein(e.target.value)}
@@ -572,6 +577,7 @@ export default function CalorieTracker({
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={carbs}
                     onChange={(e) => setCarbs(e.target.value)}
@@ -585,6 +591,7 @@ export default function CalorieTracker({
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={fat}
                     onChange={(e) => setFat(e.target.value)}

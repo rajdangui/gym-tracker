@@ -176,7 +176,7 @@ export default function OverviewDashboard({
     <div className="space-y-6">
       {/* Welcome Hero Banner (shown while no goals or logs exist yet) */}
       {isBrandNew && (
-        <div className="glass-card relative overflow-hidden rounded-3xl p-6 sm:p-8">
+        <div className="glass-card relative overflow-hidden rounded-3xl p-5 sm:p-8">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gradient-to-br from-emerald-500/20 via-cyan-500/15 to-transparent blur-3xl"
@@ -209,31 +209,33 @@ export default function OverviewDashboard({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
               <button
                 type="button"
                 onClick={() => onNavigate("progress")}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-105 active:scale-95"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-3 text-xs font-bold text-zinc-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-105 active:scale-95 sm:w-auto sm:py-2.5"
               >
                 <Target className="h-4 w-4" />
                 Set Daily Goals
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigate("workout")}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.1] active:scale-95"
-              >
-                <Dumbbell className="h-3.5 w-3.5 text-emerald-400" />
-                Log Workout
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate("calories")}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.1] active:scale-95"
-              >
-                <Utensils className="h-3.5 w-3.5 text-orange-400" />
-                Log Meal
-              </button>
+              <div className="grid grid-cols-2 gap-2.5 sm:flex">
+                <button
+                  type="button"
+                  onClick={() => onNavigate("workout")}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.1] active:scale-95 sm:py-2.5"
+                >
+                  <Dumbbell className="h-3.5 w-3.5 text-emerald-400" />
+                  Log Workout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("calories")}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.1] active:scale-95 sm:py-2.5"
+                >
+                  <Utensils className="h-3.5 w-3.5 text-orange-400" />
+                  Log Meal
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -242,7 +244,7 @@ export default function OverviewDashboard({
       {/* Top Hero Metric Bento Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Calories Card */}
-        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-5 sm:p-6">
+        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-4 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-orange-500/[0.08] to-transparent"
@@ -341,7 +343,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Water Intake Card */}
-        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-5 sm:p-6">
+        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-4 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-cyan-500/[0.08] to-transparent"
@@ -397,7 +399,7 @@ export default function OverviewDashboard({
                   key={ml}
                   type="button"
                   onClick={() => onQuickAddWater(ml)}
-                  className="tabular-nums flex items-center justify-center gap-1 rounded-xl border border-cyan-500/25 bg-cyan-500/10 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 active:scale-95"
+                  className="tabular-nums flex items-center justify-center gap-1 rounded-xl border border-cyan-500/25 bg-cyan-500/10 py-2.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 active:scale-95 sm:py-1.5"
                 >
                   <Plus className="h-3 w-3" />
                   {ml}ml
@@ -417,7 +419,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Gym Workout Card */}
-        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-5 sm:p-6">
+        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-4 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-emerald-500/[0.08] to-transparent"
@@ -506,7 +508,7 @@ export default function OverviewDashboard({
                 Rolling 7-day trend ending {formatShortDate(selectedDate)}
               </p>
             </div>
-            <div className="flex rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs">
+            <div className="grid w-full grid-cols-3 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs sm:flex sm:w-auto">
               {(
                 [
                   { id: "calories", label: "Calories" },
@@ -518,7 +520,7 @@ export default function OverviewDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => setChartMetric(item.id)}
-                  className={`rounded-lg px-3 py-1 font-semibold transition ${
+                  className={`rounded-lg px-3 py-1.5 font-semibold transition sm:py-1 ${
                     chartMetric === item.id
                       ? "bg-white/[0.1] text-white shadow-sm"
                       : "text-zinc-400 hover:text-zinc-200"
