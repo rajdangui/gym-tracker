@@ -1,5 +1,11 @@
-const CACHE_NAME = "ironpulse-pwa-v2";
-const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "ironpulse-pwa-v3";
+const PRECACHE_URLS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,7 +34,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Never cache API routes or external cloud auth/database endpoints
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/")
@@ -45,6 +50,8 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("/")))
+      .catch(() =>
+        caches.match(req).then((cached) => cached || caches.match("/"))
+      )
   );
 });

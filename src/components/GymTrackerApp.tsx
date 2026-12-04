@@ -340,6 +340,9 @@ export default function GymTrackerApp() {
         </nav>
 
         <div className="space-y-3">
+          {/* Install App Card */}
+          <PwaInstallButton variant="sidebar" />
+
           {/* Cloud Sync Card */}
           <button
             type="button"

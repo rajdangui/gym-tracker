@@ -5,7 +5,7 @@ export const viewport: Viewport = {
   themeColor: "#09090b",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  maximumScale: 5,
 };
 
 export const metadata: Metadata = {
@@ -15,10 +15,13 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
       { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/icons/icon-192", sizes: "192x192", type: "image/png" },
     ],
-    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   appleWebApp: {
     capable: true,
@@ -27,6 +30,26 @@ export const metadata: Metadata = {
   },
 };
 
+const earlyPwaScript = `
+(function() {
+  window.__deferredPwaPrompt = null;
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    window.__deferredPwaPrompt = e;
+    window.dispatchEvent(new Event('pwa-prompt-ready'));
+  });
+  window.addEventListener('appinstalled', function() {
+    window.__deferredPwaPrompt = null;
+    window.dispatchEvent(new Event('pwa-installed'));
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('/sw.js').catch(function() {});
+    });
+  }
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -34,6 +57,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
+      <head>
+        <meta name="mobile-web-app-capable" content="yes" />
+        <script dangerouslySetInnerHTML={{ __html: earlyPwaScript }} />
+      </head>
       <body className="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
         {children}
       </body>
