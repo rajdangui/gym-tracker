@@ -38,6 +38,18 @@ export interface WaterEntry {
   id: string;
   amountMl: number;
   timestamp: string;
+  slotId?: string;
+}
+
+export interface WaterSlot {
+  id: string;
+  time: string; // HH:MM (24h)
+  amountMl: number;
+}
+
+export interface WaterPlan {
+  slots: WaterSlot[];
+  remindersEnabled: boolean;
 }
 
 export interface FoodEntry {
@@ -73,6 +85,7 @@ export interface UserGoals {
 export interface TrackerState {
   goals: UserGoals;
   days: Record<string, DayLog>;
+  waterPlan?: WaterPlan | null;
 }
 
 export interface WorkoutTemplate {

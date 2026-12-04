@@ -338,6 +338,7 @@ export async function pullCloudState(
     state: {
       goals: { ...EMPTY_GOALS, ...(parsed.goals ?? {}) },
       days: parsed.days ?? {},
+      waterPlan: parsed.waterPlan ?? null,
     },
     updatedAtMs,
     session: valid,
@@ -420,5 +421,6 @@ export function mergeCloudAndLocalStates(
       weightUnit: cloud.goals.weightUnit || local.goals.weightUnit,
     },
     days: mergedDays,
+    waterPlan: cloud.waterPlan ?? local.waterPlan ?? null,
   };
 }

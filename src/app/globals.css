@@ -112,6 +112,20 @@ a {
   animation: fadeSlideUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes pulseFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-pulse-float {
+  animation: pulseFloat 3.4s ease-in-out infinite;
+}
+
 /* Refined dark scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

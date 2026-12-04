@@ -29,6 +29,7 @@ export function createEmptyState(): TrackerState {
   return {
     goals: { ...EMPTY_GOALS },
     days: {},
+    waterPlan: null,
   };
 }
 
@@ -45,6 +46,7 @@ export function loadTrackerState(): TrackerState {
     return {
       goals: { ...EMPTY_GOALS, ...(parsed.goals ?? {}) },
       days: parsed.days ?? {},
+      waterPlan: parsed.waterPlan ?? null,
     };
   } catch {
     return createEmptyState();
@@ -83,7 +85,11 @@ export function hasAnyLoggedActivity(days: Record<string, DayLog>): boolean {
 }
 
 export function hasAnyTrackerData(state: TrackerState): boolean {
-  return hasAnyGoalsSet(state.goals) || hasAnyLoggedActivity(state.days);
+  return (
+    hasAnyGoalsSet(state.goals) ||
+    hasAnyLoggedActivity(state.days) ||
+    Boolean(state.waterPlan)
+  );
 }
 
 export function getDayTotals(day: DayLog | undefined) {

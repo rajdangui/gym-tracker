@@ -1,0 +1,339 @@
+import type { MealCategory, NavTab } from "@/types/tracker";
+import { buildWaterPlan, formatSlotTime } from "./water-plan";
+
+export interface GoalPatch {
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  waterMl?: number;
+  weeklyWorkouts?: number;
+  targetWeight?: number;
+}
+
+export type AgentAction =
+  | { type: "set_goals"; goals: GoalPatch }
+  | { type: "log_water"; amountMl: number }
+  | {
+      type: "setup_water_plan";
+      dailyGoalMl: number;
+      startHour: number;
+      endHour: number;
+    }
+  | { type: "clear_water_plan" }
+  | {
+      type: "log_food";
+      name: string;
+      meal: MealCategory;
+      calories: number;
+      protein: number;
+      carbs: number;
+      fat: number;
+    }
+  | { type: "log_body_weight"; weight: number }
+  | {
+      type: "start_workout";
+      templateId?: string;
+      title?: string;
+      exercises?: Array<{ name: string; muscleGroup?: string }>;
+    }
+  | { type: "navigate"; tab: NavTab };
+
+const TABS: NavTab[] = ["overview", "workout", "calories", "water", "progress"];
+const MEALS: MealCategory[] = ["Breakfast", "Lunch", "Dinner", "Snacks"];
+const MUSCLES = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"];
+
+function num(v: unknown, lo: number, hi: number): number | undefined {
+  const n = typeof v === "string" ? Number(v) : (v as number);
+  if (typeof n !== "number" || Number.isNaN(n)) return undefined;
+  if (n < lo || n > hi) return undefined;
+  return n;
+}
+
+/** Validates a tool call coming from the model (or any untrusted source). */
+export function sanitizeToolCall(
+  name: string,
+  raw: unknown
+): AgentAction | null {
+  const a = (raw && typeof raw === "object" ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+
+  switch (name) {
+    case "set_goals": {
+      const goals: GoalPatch = {};
+      const calories = num(a.calories, 500, 10000);
+      const protein = num(a.protein, 10, 600);
+      const carbs = num(a.carbs, 10, 1000);
+      const fat = num(a.fat, 10, 500);
+      const waterMl = num(a.waterMl, 500, 10000);
+      const weeklyWorkouts = num(a.weeklyWorkouts, 1, 7);
+      const targetWeight = num(a.targetWeight, 20, 400);
+      if (calories !== undefined) goals.calories = Math.round(calories);
+      if (protein !== undefined) goals.protein = Math.round(protein);
+      if (carbs !== undefined) goals.carbs = Math.round(carbs);
+      if (fat !== undefined) goals.fat = Math.round(fat);
+      if (waterMl !== undefined) goals.waterMl = Math.round(waterMl);
+      if (weeklyWorkouts !== undefined)
+        goals.weeklyWorkouts = Math.round(weeklyWorkouts);
+      if (targetWeight !== undefined) goals.targetWeight = targetWeight;
+      return Object.keys(goals).length ? { type: "set_goals", goals } : null;
+    }
+    case "log_water": {
+      const amountMl = num(a.amountMl, 50, 5000);
+      return amountMl !== undefined
+        ? { type: "log_water", amountMl: Math.round(amountMl) }
+        : null;
+    }
+    case "setup_water_plan": {
+      const dailyGoalMl = num(a.dailyGoalMl, 500, 8000);
+      if (dailyGoalMl === undefined) return null;
+      return {
+        type: "setup_water_plan",
+        dailyGoalMl: Math.round(dailyGoalMl),
+        startHour: num(a.startHour, 0, 22) ?? 8,
+        endHour: num(a.endHour, 1, 23) ?? 21,
+      };
+    }
+    case "clear_water_plan":
+      return { type: "clear_water_plan" };
+    case "log_food": {
+      const calories = num(a.calories, 1, 5000);
+      const title = typeof a.name === "string" ? a.name.trim() : "";
+      if (calories === undefined || !title) return null;
+      const meal = MEALS.includes(a.meal as MealCategory)
+        ? (a.meal as MealCategory)
+        : "Snacks";
+      return {
+        type: "log_food",
+        name: title.slice(0, 80),
+        meal,
+        calories: Math.round(calories),
+        protein: Math.round(num(a.protein, 0, 500) ?? 0),
+        carbs: Math.round(num(a.carbs, 0, 800) ?? 0),
+        fat: Math.round(num(a.fat, 0, 400) ?? 0),
+      };
+    }
+    case "log_body_weight": {
+      const weight = num(a.weight, 20, 400);
+      return weight !== undefined ? { type: "log_body_weight", weight } : null;
+    }
+    case "start_workout": {
+      const templateId =
+        typeof a.templateId === "string" &&
+        ["push", "pull", "legs", "fullbody"].includes(a.templateId)
+          ? a.templateId
+          : undefined;
+      const exercises = Array.isArray(a.exercises)
+        ? a.exercises
+            .map((e) => {
+              const ex = e as Record<string, unknown>;
+              const nm = typeof ex.name === "string" ? ex.name.trim() : "";
+              if (!nm) return null;
+              return {
+                name: nm.slice(0, 60),
+                muscleGroup: MUSCLES.includes(ex.muscleGroup as string)
+                  ? (ex.muscleGroup as string)
+                  : undefined,
+              };
+            })
+            .filter(
+              (e): e is { name: string; muscleGroup: string | undefined } =>
+                e !== null
+            )
+            .slice(0, 12)
+        : undefined;
+      const title = typeof a.title === "string" ? a.title.slice(0, 60) : undefined;
+      if (!templateId && !(exercises && exercises.length) && !title) return null;
+      return { type: "start_workout", templateId, title, exercises };
+    }
+    case "navigate":
+      return TABS.includes(a.tab as NavTab)
+        ? { type: "navigate", tab: a.tab as NavTab }
+        : null;
+    default:
+      return null;
+  }
+}
+
+export function describeAction(a: AgentAction): string {
+  switch (a.type) {
+    case "set_goals": {
+      const g = a.goals;
+      const parts: string[] = [];
+      if (g.calories) parts.push(`${g.calories} kcal`);
+      if (g.protein) parts.push(`${g.protein}g protein`);
+      if (g.carbs) parts.push(`${g.carbs}g carbs`);
+      if (g.fat) parts.push(`${g.fat}g fat`);
+      if (g.waterMl) parts.push(`${(g.waterMl / 1000).toFixed(1)}L water`);
+      if (g.weeklyWorkouts) parts.push(`${g.weeklyWorkouts} workouts/week`);
+      if (g.targetWeight) parts.push(`target weight ${g.targetWeight}`);
+      return `Set daily targets: ${parts.join(", ")}`;
+    }
+    case "log_water":
+      return `Log ${a.amountMl} ml of water`;
+    case "setup_water_plan": {
+      const plan = buildWaterPlan(a.dailyGoalMl, a.startHour, a.endHour);
+      const first = plan.slots[0];
+      const last = plan.slots[plan.slots.length - 1];
+      return `Water plan: ${(a.dailyGoalMl / 1000).toFixed(1)}L/day in ${
+        plan.slots.length
+      } slots (~${first.amountMl} ml each), ${formatSlotTime(
+        first.time
+      )} to ${formatSlotTime(last.time)}, with reminders`;
+    }
+    case "clear_water_plan":
+      return "Remove your water plan and reminders";
+    case "log_food":
+      return `Log ${a.name} (${a.calories} kcal · P${a.protein} C${a.carbs} F${a.fat}) to ${a.meal}`;
+    case "log_body_weight":
+      return `Log body weight: ${a.weight}`;
+    case "start_workout":
+      return a.templateId
+        ? `Start a ${a.templateId === "fullbody" ? "full body" : a.templateId} workout`
+        : `Start workout${a.title ? `: ${a.title}` : ""}${
+            a.exercises?.length ? ` (${a.exercises.length} exercises)` : ""
+          }`;
+    case "navigate":
+      return `Open ${a.tab}`;
+  }
+}
+
+export const AGENT_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "set_goals",
+      description:
+        "Set the user's daily/weekly targets. Only include fields the user wants set.",
+      parameters: {
+        type: "object",
+        properties: {
+          calories: { type: "number", description: "Daily kcal" },
+          protein: { type: "number", description: "Daily grams" },
+          carbs: { type: "number", description: "Daily grams" },
+          fat: { type: "number", description: "Daily grams" },
+          waterMl: { type: "number", description: "Daily water in ml" },
+          weeklyWorkouts: { type: "number", description: "1-7" },
+          targetWeight: { type: "number" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "log_water",
+      description: "Log water the user just drank.",
+      parameters: {
+        type: "object",
+        properties: { amountMl: { type: "number" } },
+        required: ["amountMl"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "setup_water_plan",
+      description:
+        "Create a daily drinking schedule (evenly spaced slots with reminders) for a daily water goal. Also sets the daily water goal.",
+      parameters: {
+        type: "object",
+        properties: {
+          dailyGoalMl: { type: "number" },
+          startHour: { type: "number", description: "First drink hour 0-22, default 8" },
+          endHour: { type: "number", description: "Last drink hour 1-23, default 21" },
+        },
+        required: ["dailyGoalMl"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "clear_water_plan",
+      description: "Remove the water schedule and reminders.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "log_food",
+      description:
+        "Log a meal or food item with estimated calories and macros.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          meal: { type: "string", enum: ["Breakfast", "Lunch", "Dinner", "Snacks"] },
+          calories: { type: "number" },
+          protein: { type: "number" },
+          carbs: { type: "number" },
+          fat: { type: "number" },
+        },
+        required: ["name", "meal", "calories"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "log_body_weight",
+      description: "Log the user's body weight for the selected day.",
+      parameters: {
+        type: "object",
+        properties: { weight: { type: "number" } },
+        required: ["weight"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "start_workout",
+      description:
+        "Start today's workout from a template (push, pull, legs, fullbody) or with custom exercises.",
+      parameters: {
+        type: "object",
+        properties: {
+          templateId: { type: "string", enum: ["push", "pull", "legs", "fullbody"] },
+          title: { type: "string" },
+          exercises: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                name: { type: "string" },
+                muscleGroup: {
+                  type: "string",
+                  enum: ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"],
+                },
+              },
+              required: ["name"],
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "navigate",
+      description: "Open a section of the app.",
+      parameters: {
+        type: "object",
+        properties: {
+          tab: {
+            type: "string",
+            enum: ["overview", "workout", "calories", "water", "progress"],
+          },
+        },
+        required: ["tab"],
+      },
+    },
+  },
+];

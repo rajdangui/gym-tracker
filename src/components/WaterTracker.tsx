@@ -1,19 +1,23 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Droplets, Plus, Target, Trash2 } from "lucide-react";
-import type { DayLog, WaterEntry } from "@/types/tracker";
+import { Bell, BellOff, Check, CheckCircle2, Clock, Droplets, Plus, Target, Trash2 } from "lucide-react";
+import type { DayLog, WaterEntry, WaterPlan } from "@/types/tracker";
 import { WATER_QUICK_AMOUNTS } from "@/lib/presets";
 import { formatShortWeekday, getLastNDays } from "@/lib/date";
+import { formatSlotTime } from "@/lib/water-plan";
 import { getDayTotals } from "@/lib/storage";
 
 interface WaterTrackerProps {
   selectedDate: string;
   waterEntries: WaterEntry[];
   waterGoalMl: number | null;
+  waterPlan: WaterPlan | null;
   allDays: Record<string, DayLog>;
-  onAddWater: (amountMl: number) => void;
+  onAddWater: (amountMl: number, slotId?: string) => void;
   onDeleteWater: (id: string) => void;
+  onToggleReminders: (enabled: boolean) => void;
+  onClearWaterPlan: () => void;
   onNavigateToGoals: () => void;
 }
 
@@ -21,9 +25,12 @@ export default function WaterTracker({
   selectedDate,
   waterEntries,
   waterGoalMl,
+  waterPlan,
   allDays,
   onAddWater,
   onDeleteWater,
+  onToggleReminders,
+  onClearWaterPlan,
   onNavigateToGoals,
 }: WaterTrackerProps) {
   const [customMl, setCustomMl] = useState("");
@@ -238,6 +245,110 @@ export default function WaterTracker({
           )}
         </div>
       </div>
+
+      {/* Scheduled Water Slots & Reminders */}
+      {waterPlan && waterPlan.slots.length > 0 && (
+        <div className="glass-card rounded-3xl p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3.5">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                <Clock className="h-4 w-4 text-cyan-400" />
+                Daily Hydration Schedule
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Tap a slot when you drink it to log automatically
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const next = !waterPlan.remindersEnabled;
+                  if (
+                    next &&
+                    typeof Notification !== "undefined" &&
+                    Notification.permission === "default"
+                  ) {
+                    try {
+                      await Notification.requestPermission();
+                    } catch {
+                      // In-app reminder banner still works
+                    }
+                  }
+                  onToggleReminders(next);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  waterPlan.remindersEnabled
+                    ? "border-cyan-500/35 bg-cyan-500/15 text-cyan-300"
+                    : "border-white/10 bg-white/[0.04] text-zinc-400"
+                }`}
+              >
+                {waterPlan.remindersEnabled ? (
+                  <>
+                    <Bell className="h-3.5 w-3.5" />
+                    Reminders On
+                  </>
+                ) : (
+                  <>
+                    <BellOff className="h-3.5 w-3.5" />
+                    Reminders Off
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onClearWaterPlan}
+                className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+              >
+                Clear Plan
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+            {waterPlan.slots.map((slot) => {
+              const matchedEntry = waterEntries.find((w) => w.slotId === slot.id);
+              const done = Boolean(matchedEntry);
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  onClick={() => {
+                    if (matchedEntry) {
+                      onDeleteWater(matchedEntry.id);
+                    } else {
+                      onAddWater(slot.amountMl, slot.id);
+                    }
+                  }}
+                  className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-95 ${
+                    done
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
+                      : "border-white/[0.08] bg-black/35 text-zinc-200 hover:border-cyan-500/35"
+                  }`}
+                >
+                  <div>
+                    <p className="tabular-nums text-xs font-bold">
+                      {formatSlotTime(slot.time)}
+                    </p>
+                    <p className="tabular-nums text-[11px] text-zinc-400">
+                      {slot.amountMl} ml
+                    </p>
+                  </div>
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-lg border ${
+                      done
+                        ? "border-emerald-400 bg-emerald-500 text-zinc-950"
+                        : "border-white/15 bg-black/40 text-transparent"
+                    }`}
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 7-Day Hydration History */}
       <div className="glass-card rounded-3xl p-5 sm:p-6">
