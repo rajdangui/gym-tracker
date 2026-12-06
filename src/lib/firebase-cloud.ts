@@ -407,6 +407,9 @@ export function mergeCloudAndLocalStates(
       waterEntries: Array.from(waterMap.values()),
       foodEntries: Array.from(foodMap.values()),
       bodyWeight: cloudDay.bodyWeight ?? localDay.bodyWeight,
+      steps: cloudDay.steps ?? localDay.steps,
+      sleepHours: cloudDay.sleepHours ?? localDay.sleepHours,
+      restingHr: cloudDay.restingHr ?? localDay.restingHr,
     };
   }
 

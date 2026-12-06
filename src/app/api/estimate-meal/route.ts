@@ -3,12 +3,14 @@ import {
   type MealEstimateResult,
   estimateMealLocally,
 } from "@/lib/nutrition-db";
+import { emitApiMetric } from "@/lib/metrics";
 
 const AI_GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 const DEFAULT_GATEWAY_MODEL =
   process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash";
 
 export async function POST(request: NextRequest) {
+  const startedAt = performance.now();
   try {
     const body = (await request.json()) as { description?: string };
     const description = body?.description?.trim() ?? "";
@@ -61,6 +63,13 @@ export async function POST(request: NextRequest) {
               "provider"
             >;
             if (typeof parsed.calories === "number" && parsed.calories > 0) {
+              emitApiMetric("meal_estimate.requests", 1, {
+                provider: "ai-gateway",
+              });
+              emitApiMetric(
+                "meal_estimate.duration_ms",
+                Math.round(performance.now() - startedAt)
+              );
               return NextResponse.json({
                 estimate: {
                   title: parsed.title || description,
@@ -81,6 +90,13 @@ export async function POST(request: NextRequest) {
     }
 
     const fallback = estimateMealLocally(description);
+    emitApiMetric("meal_estimate.requests", 1, {
+      provider: "smart-estimator",
+    });
+    emitApiMetric(
+      "meal_estimate.duration_ms",
+      Math.round(performance.now() - startedAt)
+    );
     return NextResponse.json({ estimate: fallback });
   } catch {
     return NextResponse.json(

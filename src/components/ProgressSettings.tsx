@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import {
   Download,
+  Footprints,
   RotateCcw,
   Scale,
   Settings,
@@ -17,7 +18,15 @@ interface ProgressSettingsProps {
   state: TrackerState;
   selectedDate: string;
   currentBodyWeight?: number | null;
+  currentSteps?: number | null;
+  currentSleepHours?: number | null;
+  currentRestingHr?: number | null;
   onSaveBodyWeight: (weight: number | null) => void;
+  onSaveWellnessMetrics: (patch: {
+    steps: number | null;
+    sleepHours: number | null;
+    restingHr: number | null;
+  }) => void;
   onChangeWeightUnit: (unit: WeightUnit) => void;
   onUpdateGoals: (goals: UserGoals) => void;
   onImportState: (next: TrackerState) => void;
@@ -32,6 +41,7 @@ interface GoalDraft {
   waterMl: string;
   weeklyWorkouts: string;
   targetWeight: string;
+  dailySteps: string;
   weightUnit: WeightUnit;
 }
 
@@ -46,6 +56,10 @@ function goalsToDraft(goals: UserGoals): GoalDraft {
       goals.weeklyWorkouts !== null ? String(goals.weeklyWorkouts) : "",
     targetWeight:
       goals.targetWeight !== null ? String(goals.targetWeight) : "",
+    dailySteps:
+      goals.dailySteps !== undefined && goals.dailySteps !== null
+        ? String(goals.dailySteps)
+        : "",
     weightUnit: goals.weightUnit,
   };
 }
@@ -62,7 +76,11 @@ export default function ProgressSettings({
   state,
   selectedDate,
   currentBodyWeight,
+  currentSteps,
+  currentSleepHours,
+  currentRestingHr,
   onSaveBodyWeight,
+  onSaveWellnessMetrics,
   onChangeWeightUnit,
   onUpdateGoals,
   onImportState,
@@ -71,6 +89,21 @@ export default function ProgressSettings({
   const [weightInput, setWeightInput] = useState(
     typeof currentBodyWeight === "number" && currentBodyWeight > 0
       ? String(currentBodyWeight)
+      : ""
+  );
+  const [stepsInput, setStepsInput] = useState(
+    typeof currentSteps === "number" && currentSteps > 0
+      ? String(currentSteps)
+      : ""
+  );
+  const [sleepInput, setSleepInput] = useState(
+    typeof currentSleepHours === "number" && currentSleepHours > 0
+      ? String(currentSleepHours)
+      : ""
+  );
+  const [rhrInput, setRhrInput] = useState(
+    typeof currentRestingHr === "number" && currentRestingHr > 0
+      ? String(currentRestingHr)
       : ""
   );
   const [goalForm, setGoalForm] = useState<GoalDraft>(() =>
@@ -85,7 +118,28 @@ export default function ProgressSettings({
         ? String(currentBodyWeight)
         : ""
     );
-  }, [currentBodyWeight, selectedDate]);
+    setStepsInput(
+      typeof currentSteps === "number" && currentSteps > 0
+        ? String(currentSteps)
+        : ""
+    );
+    setSleepInput(
+      typeof currentSleepHours === "number" && currentSleepHours > 0
+        ? String(currentSleepHours)
+        : ""
+    );
+    setRhrInput(
+      typeof currentRestingHr === "number" && currentRestingHr > 0
+        ? String(currentRestingHr)
+        : ""
+    );
+  }, [
+    currentBodyWeight,
+    currentSteps,
+    currentSleepHours,
+    currentRestingHr,
+    selectedDate,
+  ]);
 
   React.useEffect(() => {
     setGoalForm(goalsToDraft(state.goals));
@@ -119,9 +173,24 @@ export default function ProgressSettings({
       weeklyWorkouts:
         weekly !== null ? Math.max(1, Math.min(7, Math.round(weekly))) : null,
       targetWeight: parseOptionalPositive(goalForm.targetWeight),
+      dailySteps: parseOptionalPositive(goalForm.dailySteps),
       weightUnit: goalForm.weightUnit,
     });
     setSavedNotice("Targets saved!");
+    window.setTimeout(() => setSavedNotice(null), 2500);
+  };
+
+  const handleWellnessSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const s = parseOptionalPositive(stepsInput);
+    const sl = parseOptionalPositive(sleepInput);
+    const r = parseOptionalPositive(rhrInput);
+    onSaveWellnessMetrics({
+      steps: s !== null ? Math.round(s) : null,
+      sleepHours: sl !== null ? Math.round(sl * 10) / 10 : null,
+      restingHr: r !== null ? Math.round(r) : null,
+    });
+    setSavedNotice("Daily activity & recovery metrics saved!");
     window.setTimeout(() => setSavedNotice(null), 2500);
   };
 
@@ -358,6 +427,81 @@ export default function ProgressSettings({
         </div>
       </div>
 
+      {/* Daily Wellness Metrics (Steps, Sleep, Resting HR) */}
+      <form
+        onSubmit={handleWellnessSubmit}
+        className="glass-card rounded-3xl p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Footprints className="h-4 w-4 text-emerald-400" />
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Daily Activity &amp; Recovery Metrics
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Log steps, sleep duration, and resting heart rate for{" "}
+                {formatShortDate(selectedDate)}
+              </p>
+            </div>
+          </div>
+          <button
+            type="submit"
+            className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+          >
+            Save Metrics
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
+              Steps
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={stepsInput}
+              onChange={(e) => setStepsInput(e.target.value)}
+              placeholder="e.g. 8500"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
+              Sleep (hours)
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              min={0.5}
+              max={24}
+              value={sleepInput}
+              onChange={(e) => setSleepInput(e.target.value)}
+              placeholder="e.g. 7.5"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
+              Resting Heart Rate (bpm)
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={30}
+              max={200}
+              value={rhrInput}
+              onChange={(e) => setRhrInput(e.target.value)}
+              placeholder="e.g. 62"
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-rose-500"
+            />
+          </div>
+        </div>
+      </form>
+
       {/* Daily Goals Form */}
       <form
         onSubmit={handleGoalSubmit}
@@ -504,6 +648,23 @@ export default function ProgressSettings({
                 })
               }
               className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-violet-500"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
+              Daily Steps Target
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              step={500}
+              min={500}
+              value={goalForm.dailySteps}
+              placeholder="Not set (e.g. 10000)"
+              onChange={(e) =>
+                setGoalForm({ ...goalForm, dailySteps: e.target.value })
+              }
+              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>

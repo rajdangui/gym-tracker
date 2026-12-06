@@ -6,6 +6,7 @@ import {
   sanitizeToolCall,
 } from "@/lib/agent-types";
 import { runLocalAgentFallback } from "@/lib/agent-fallback";
+import { emitApiMetric } from "@/lib/metrics";
 
 const AI_GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 const DEFAULT_GATEWAY_MODEL =
@@ -35,6 +36,7 @@ interface AgentRequestBody {
 }
 
 export async function POST(request: NextRequest) {
+  const startedAt = performance.now();
   try {
     const body = (await request.json()) as AgentRequestBody;
     const messages = Array.isArray(body?.messages) ? body.messages : [];
@@ -121,6 +123,15 @@ Guidelines:
               ? "I've prepared the updates below. Tap Confirm to apply them!"
               : "How can I help with your workouts, calories, or hydration today?";
 
+          emitApiMetric("agent.requests", 1, {
+            outcome: "success",
+            provider: "ai-gateway",
+          });
+          emitApiMetric(
+            "agent.duration_ms",
+            Math.round(performance.now() - startedAt),
+            { provider: "ai-gateway" }
+          );
           return NextResponse.json({
             reply: replyText,
             actions,
@@ -133,6 +144,15 @@ Guidelines:
     }
 
     const fallback = runLocalAgentFallback(userText, activeTab);
+    emitApiMetric("agent.requests", 1, {
+      outcome: "success",
+      provider: "smart-assistant",
+    });
+    emitApiMetric(
+      "agent.duration_ms",
+      Math.round(performance.now() - startedAt),
+      { provider: "smart-assistant" }
+    );
     return NextResponse.json({
       ...fallback,
       provider: "smart-assistant",

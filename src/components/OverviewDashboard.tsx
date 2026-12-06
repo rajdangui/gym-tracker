@@ -7,6 +7,9 @@ import {
   Droplets,
   Dumbbell,
   Flame,
+  Footprints,
+  HeartPulse,
+  Moon,
   Plus,
   Target,
   Trophy,
@@ -16,6 +19,7 @@ import {
 import type { DayLog, NavTab, TrackerState } from "@/types/tracker";
 import {
   computePersonalRecords,
+  computeWeeklyMetrics,
   getDayTotals,
   hasAnyTrackerData,
 } from "@/lib/storage";
@@ -152,6 +156,7 @@ export default function OverviewDashboard({
 
   const weeklyWorkoutsDone = last7Data.filter((d) => d.hasWorkout).length;
   const prs = computePersonalRecords(state.days);
+  const weekly = computeWeeklyMetrics(state.days, selectedDate);
 
   const hasChartData = last7Data.some((d) =>
     chartMetric === "calories"
@@ -494,6 +499,100 @@ export default function OverviewDashboard({
         </div>
       </div>
 
+      {/* Daily Activity & Recovery Metrics Strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => onNavigate("progress")}
+          className="glass-card glass-card-hover flex items-center justify-between rounded-2xl p-4 text-left"
+        >
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              Steps Today
+            </p>
+            <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+              {typeof dayLog.steps === "number" && dayLog.steps > 0
+                ? dayLog.steps.toLocaleString()
+                : "—"}
+            </p>
+            {goals.dailySteps ? (
+              <p className="tabular-nums text-[11px] text-zinc-500">
+                / {goals.dailySteps.toLocaleString()}
+              </p>
+            ) : null}
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <Footprints className="h-4 w-4" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("progress")}
+          className="glass-card glass-card-hover flex items-center justify-between rounded-2xl p-4 text-left"
+        >
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              Sleep
+            </p>
+            <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+              {typeof dayLog.sleepHours === "number" && dayLog.sleepHours > 0
+                ? `${dayLog.sleepHours}h`
+                : "—"}
+            </p>
+            {weekly.avgSleepHours !== null && (
+              <p className="tabular-nums text-[11px] text-zinc-500">
+                7d avg {weekly.avgSleepHours}h
+              </p>
+            )}
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
+            <Moon className="h-4 w-4" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("progress")}
+          className="glass-card glass-card-hover flex items-center justify-between rounded-2xl p-4 text-left"
+        >
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              Resting HR
+            </p>
+            <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+              {typeof dayLog.restingHr === "number" && dayLog.restingHr > 0
+                ? `${dayLog.restingHr} bpm`
+                : "—"}
+            </p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
+            <HeartPulse className="h-4 w-4" />
+          </span>
+        </button>
+
+        <div className="glass-card flex items-center justify-between rounded-2xl p-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              7d Avg Calories
+            </p>
+            <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+              {weekly.avgCalories !== null
+                ? `${weekly.avgCalories.toLocaleString()} kcal`
+                : "—"}
+            </p>
+            {weekly.avgProtein !== null && (
+              <p className="tabular-nums text-[11px] text-zinc-500">
+                Avg {weekly.avgProtein}g protein
+              </p>
+            )}
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+            <Flame className="h-4 w-4" />
+          </span>
+        </div>
+      </div>
+
       {/* Bottom 2-Column Analytics */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* 7-Day Activity Chart */}
@@ -676,6 +775,24 @@ export default function OverviewDashboard({
                 ))
               )}
             </div>
+
+            {weekly.muscleSets.length > 0 && (
+              <div className="mt-4 border-t border-white/[0.06] pt-3">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                  7-Day Muscle Split (Completed Sets)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {weekly.muscleSets.map((m) => (
+                    <span
+                      key={m.muscleGroup}
+                      className="tabular-nums rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300"
+                    >
+                      {m.muscleGroup}: {m.sets}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <button

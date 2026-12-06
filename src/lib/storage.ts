@@ -24,6 +24,7 @@ export const EMPTY_GOALS: UserGoals = {
   waterMl: null,
   weeklyWorkouts: null,
   targetWeight: null,
+  dailySteps: null,
   weightUnit: "kg",
 };
 
@@ -34,6 +35,9 @@ export function createEmptyDay(date: string): DayLog {
     waterEntries: [],
     foodEntries: [],
     bodyWeight: null,
+    steps: null,
+    sleepHours: null,
+    restingHr: null,
   };
 }
 
@@ -84,7 +88,8 @@ export function hasAnyGoalsSet(goals: UserGoals): boolean {
     goals.fat !== null ||
     goals.waterMl !== null ||
     goals.weeklyWorkouts !== null ||
-    goals.targetWeight !== null
+    goals.targetWeight !== null ||
+    (goals.dailySteps !== undefined && goals.dailySteps !== null)
   );
 }
 
@@ -94,7 +99,10 @@ export function hasAnyLoggedActivity(days: Record<string, DayLog>): boolean {
       day.workout !== null ||
       day.waterEntries.length > 0 ||
       day.foodEntries.length > 0 ||
-      (typeof day.bodyWeight === "number" && day.bodyWeight > 0)
+      (typeof day.bodyWeight === "number" && day.bodyWeight > 0) ||
+      (typeof day.steps === "number" && day.steps > 0) ||
+      (typeof day.sleepHours === "number" && day.sleepHours > 0) ||
+      (typeof day.restingHr === "number" && day.restingHr > 0)
   );
 }
 
@@ -228,4 +236,96 @@ export function computePersonalRecords(
   return Array.from(bestByExercise.values())
     .sort((a, b) => b.maxWeight - a.maxWeight)
     .slice(0, 6);
+}
+
+export interface WeeklyMetricsSummary {
+  avgCalories: number | null;
+  avgProtein: number | null;
+  avgWaterMl: number | null;
+  avgSleepHours: number | null;
+  avgSteps: number | null;
+  totalVolume: number;
+  totalSets: number;
+  totalMinutes: number;
+  workoutsCompleted: number;
+  muscleSets: Array<{ muscleGroup: string; sets: number }>;
+}
+
+export function computeWeeklyMetrics(
+  days: Record<string, DayLog>,
+  endDateKey: string
+): WeeklyMetricsSummary {
+  let calSum = 0;
+  let calDays = 0;
+  let protSum = 0;
+  let waterSum = 0;
+  let waterDays = 0;
+  let sleepSum = 0;
+  let sleepDays = 0;
+  let stepsSum = 0;
+  let stepsDays = 0;
+  let totalVolume = 0;
+  let totalSets = 0;
+  let totalMinutes = 0;
+  let workoutsCompleted = 0;
+  const muscleMap = new Map<string, number>();
+
+  for (let i = 0; i < 7; i++) {
+    const key = shiftDateKey(endDateKey, -i);
+    const day = days[key];
+    if (!day) continue;
+
+    const t = getDayTotals(day);
+    if (day.foodEntries.length > 0) {
+      calSum += t.calories;
+      protSum += t.protein;
+      calDays += 1;
+    }
+    if (day.waterEntries.length > 0) {
+      waterSum += t.waterMl;
+      waterDays += 1;
+    }
+    if (typeof day.sleepHours === "number" && day.sleepHours > 0) {
+      sleepSum += day.sleepHours;
+      sleepDays += 1;
+    }
+    if (typeof day.steps === "number" && day.steps > 0) {
+      stepsSum += day.steps;
+      stepsDays += 1;
+    }
+    if (day.workout) {
+      workoutsCompleted += 1;
+      totalVolume += t.totalVolume;
+      totalSets += t.completedSets;
+      totalMinutes += day.workout.durationMinutes || 0;
+
+      for (const ex of day.workout.exercises) {
+        const done = ex.sets.filter((s) => s.completed).length;
+        if (done > 0) {
+          muscleMap.set(
+            ex.muscleGroup,
+            (muscleMap.get(ex.muscleGroup) ?? 0) + done
+          );
+        }
+      }
+    }
+  }
+
+  const muscleSets = Array.from(muscleMap.entries())
+    .map(([muscleGroup, sets]) => ({ muscleGroup, sets }))
+    .sort((a, b) => b.sets - a.sets);
+
+  return {
+    avgCalories: calDays > 0 ? Math.round(calSum / calDays) : null,
+    avgProtein: calDays > 0 ? Math.round(protSum / calDays) : null,
+    avgWaterMl: waterDays > 0 ? Math.round(waterSum / waterDays) : null,
+    avgSleepHours:
+      sleepDays > 0 ? Math.round((sleepSum / sleepDays) * 10) / 10 : null,
+    avgSteps: stepsDays > 0 ? Math.round(stepsSum / stepsDays) : null,
+    totalVolume: Math.round(totalVolume),
+    totalSets,
+    totalMinutes,
+    workoutsCompleted,
+    muscleSets,
+  };
 }

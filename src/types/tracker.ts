@@ -99,6 +99,9 @@ export interface DayLog {
   waterEntries: WaterEntry[];
   foodEntries: FoodEntry[];
   bodyWeight?: number | null;
+  steps?: number | null;
+  sleepHours?: number | null;
+  restingHr?: number | null;
 }
 
 export interface UserGoals {
@@ -109,6 +112,7 @@ export interface UserGoals {
   waterMl: number | null;
   weeklyWorkouts: number | null;
   targetWeight: number | null;
+  dailySteps?: number | null;
   weightUnit: WeightUnit;
 }
 

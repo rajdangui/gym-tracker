@@ -360,6 +360,19 @@ export default function GymTrackerApp() {
     }));
   };
 
+  const handleSaveWellnessMetrics = (patch: {
+    steps: number | null;
+    sleepHours: number | null;
+    restingHr: number | null;
+  }) => {
+    updateCurrentDay((day) => ({
+      ...day,
+      steps: patch.steps,
+      sleepHours: patch.sleepHours,
+      restingHr: patch.restingHr,
+    }));
+  };
+
   const handleUpdateGoals = (goals: UserGoals) => {
     setState((prev) => {
       if (goals.weightUnit !== prev.goals.weightUnit) {
@@ -847,7 +860,11 @@ export default function GymTrackerApp() {
               state={state}
               selectedDate={selectedDate}
               currentBodyWeight={currentDay.bodyWeight}
+              currentSteps={currentDay.steps}
+              currentSleepHours={currentDay.sleepHours}
+              currentRestingHr={currentDay.restingHr}
               onSaveBodyWeight={handleSaveBodyWeight}
+              onSaveWellnessMetrics={handleSaveWellnessMetrics}
               onChangeWeightUnit={handleChangeWeightUnit}
               onUpdateGoals={handleUpdateGoals}
               onImportState={setState}
