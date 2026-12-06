@@ -26,6 +26,8 @@ import type {
   TrackerState,
   UserGoals,
   UserProfile,
+  WeekdayKey,
+  WeeklyPlanDay,
   WeightUnit,
   WorkoutLog,
 } from "@/types/tracker";
@@ -59,6 +61,7 @@ import {
   formatTimeNow,
   generateId,
   getTodayKey,
+  parseDateKey,
   shiftDateKey,
 } from "@/lib/date";
 import OverviewDashboard from "./OverviewDashboard";
@@ -566,6 +569,62 @@ export default function GymTrackerApp() {
             timing: action.timing,
           });
           break;
+        case "setup_weekly_plan": {
+          const dayMap: WeekdayKey[] = [
+            "sun",
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+          ];
+          const todayWeekday =
+            dayMap[parseDateKey(selectedDate).getDay()] ?? "mon";
+          const trainingCount = action.days.filter((d) => !d.isRest).length;
+          const todayPlan = action.days.find(
+            (d) => d.day === todayWeekday && !d.isRest && d.exercises.length > 0
+          );
+
+          setState((prev) => {
+            const existingDay = prev.days[selectedDate] ?? createEmptyDay(selectedDate);
+            const shouldAutoLoadToday = !existingDay.workout && Boolean(todayPlan);
+            return {
+              ...prev,
+              weeklyPlan: action.days,
+              goals: {
+                ...prev.goals,
+                weeklyWorkouts:
+                  trainingCount > 0 ? trainingCount : prev.goals.weeklyWorkouts,
+              },
+              days: shouldAutoLoadToday && todayPlan
+                ? {
+                    ...prev.days,
+                    [selectedDate]: {
+                      ...existingDay,
+                      workout: {
+                        title: todayPlan.title,
+                        notes: todayPlan.notes || "",
+                        durationMinutes: 0,
+                        exercises: todayPlan.exercises.map((ex) => ({
+                          id: generateId(),
+                          name: ex.name,
+                          muscleGroup: ex.muscleGroup,
+                          sets: Array.from({ length: ex.sets || 3 }, () => ({
+                            id: generateId(),
+                            weight: 0,
+                            reps: 0,
+                            completed: false,
+                          })),
+                        })),
+                      },
+                    },
+                  }
+                : prev.days,
+            };
+          });
+          break;
+        }
         case "navigate":
           setActiveTab(action.tab);
           break;
@@ -948,6 +1007,8 @@ export default function GymTrackerApp() {
           {activeTab === "workout" && (
             <WorkoutTracker
               workout={currentDay.workout}
+              weeklyPlan={state.weeklyPlan ?? []}
+              selectedDate={selectedDate}
               weightUnit={state.goals.weightUnit}
               onChangeWeightUnit={handleChangeWeightUnit}
               onChangeWorkout={handleChangeWorkout}
@@ -1085,6 +1146,7 @@ export default function GymTrackerApp() {
         goals={state.goals}
         region={state.profile?.region ?? null}
         climate={state.profile?.climate ?? null}
+        weeklyPlan={state.weeklyPlan ?? []}
         hasWaterPlan={Boolean(state.waterPlan?.slots?.length)}
         onExecuteActions={handleExecuteAgentActions}
       />

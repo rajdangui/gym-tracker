@@ -9,7 +9,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { ClimateType, NavTab, UserGoals, UserRegion } from "@/types/tracker";
+import type {
+  ClimateType,
+  NavTab,
+  UserGoals,
+  UserRegion,
+  WeeklyPlanDay,
+} from "@/types/tracker";
 import { type AgentAction, describeAction } from "@/lib/agent-types";
 
 interface ChatMessage {
@@ -34,6 +40,7 @@ interface PulseAgentProps {
   goals: UserGoals;
   region?: UserRegion | null;
   climate?: ClimateType | null;
+  weeklyPlan?: WeeklyPlanDay[];
   hasWaterPlan: boolean;
   onExecuteActions: (actions: AgentAction[]) => void;
 }
@@ -123,6 +130,7 @@ export default function PulseAgent({
   goals,
   region,
   climate,
+  weeklyPlan = [],
   hasWaterPlan,
   onExecuteActions,
 }: PulseAgentProps) {
@@ -197,6 +205,12 @@ export default function PulseAgent({
             goals,
             region: region ?? null,
             climate: climate ?? null,
+            weeklyPlanSummary: weeklyPlan.map((d) => ({
+              day: d.day,
+              title: d.title,
+              isRest: d.isRest,
+              exercises: d.exercises.map((e) => `${e.name} (${e.sets}x${e.targetReps || "8-12"})`),
+            })),
             hasWaterPlan,
           },
         }),

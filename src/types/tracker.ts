@@ -150,12 +150,30 @@ export interface UserGoals {
   lengthUnit?: LengthUnit;
 }
 
+export type WeekdayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export interface WeeklyPlanExercise {
+  name: string;
+  muscleGroup: MuscleGroup;
+  sets: number;
+  targetReps?: string;
+}
+
+export interface WeeklyPlanDay {
+  day: WeekdayKey;
+  title: string;
+  isRest: boolean;
+  notes?: string;
+  exercises: WeeklyPlanExercise[];
+}
+
 export interface TrackerState {
   goals: UserGoals;
   days: Record<string, DayLog>;
   waterPlan?: WaterPlan | null;
   profile?: UserProfile;
   supplements?: SupplementItem[];
+  weeklyPlan?: WeeklyPlanDay[];
 }
 
 export interface WorkoutTemplate {

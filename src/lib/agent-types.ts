@@ -1,8 +1,11 @@
 import type {
   LengthUnit,
   MealCategory,
+  MuscleGroup,
   NavTab,
   SupplementTiming,
+  WeekdayKey,
+  WeeklyPlanDay,
   WeightUnit,
 } from "@/types/tracker";
 import { buildWaterPlan, formatSlotTime } from "./water-plan";
@@ -60,6 +63,10 @@ export type AgentAction =
       dosage: string;
       timing: SupplementTiming;
     }
+  | {
+      type: "setup_weekly_plan";
+      days: WeeklyPlanDay[];
+    }
   | { type: "navigate"; tab: NavTab };
 
 const TABS: NavTab[] = [
@@ -81,6 +88,7 @@ const SUPP_TIMINGS: SupplementTiming[] = [
 ];
 const MEALS: MealCategory[] = ["Breakfast", "Lunch", "Dinner", "Snacks"];
 const MUSCLES = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"];
+const WEEKDAYS: WeekdayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 function num(v: unknown, lo: number, hi: number): number | undefined {
   const n = typeof v === "string" ? Number(v) : (v as number);
@@ -222,6 +230,65 @@ export function sanitizeToolCall(
         : "Morning";
       return { type: "add_supplement", name: name.slice(0, 60), dosage, timing };
     }
+    case "setup_weekly_plan": {
+      if (!Array.isArray(a.days) || a.days.length === 0) return null;
+      const days: WeeklyPlanDay[] = [];
+      for (const rawDay of a.days.slice(0, 7)) {
+        if (!rawDay || typeof rawDay !== "object") continue;
+        const d = rawDay as Record<string, unknown>;
+        const dayKey =
+          typeof d.day === "string" ? d.day.toLowerCase().slice(0, 3) : "";
+        if (!WEEKDAYS.includes(dayKey as WeekdayKey)) continue;
+        const isRest = Boolean(d.isRest);
+        const title =
+          typeof d.title === "string" && d.title.trim()
+            ? d.title.trim().slice(0, 60)
+            : isRest
+            ? "Rest / Recovery"
+            : "Workout";
+        const notes =
+          typeof d.notes === "string" && d.notes.trim()
+            ? d.notes.trim().slice(0, 140)
+            : undefined;
+        const exercises = Array.isArray(d.exercises)
+          ? d.exercises
+              .map((exRaw) => {
+                if (!exRaw || typeof exRaw !== "object") return null;
+                const ex = exRaw as Record<string, unknown>;
+                const nm = typeof ex.name === "string" ? ex.name.trim() : "";
+                if (!nm) return null;
+                const mg = MUSCLES.includes(ex.muscleGroup as string)
+                  ? (ex.muscleGroup as MuscleGroup)
+                  : "Chest";
+                const sets = Math.min(
+                  10,
+                  Math.max(1, Math.round(Number(ex.sets) || 3))
+                );
+                const targetReps =
+                  typeof ex.targetReps === "string" && ex.targetReps.trim()
+                    ? ex.targetReps.trim().slice(0, 16)
+                    : undefined;
+                return {
+                  name: nm.slice(0, 60),
+                  muscleGroup: mg,
+                  sets,
+                  targetReps,
+                };
+              })
+              .filter((x): x is NonNullable<typeof x> => x !== null)
+              .slice(0, 12)
+          : [];
+        days.push({
+          day: dayKey as WeekdayKey,
+          title,
+          isRest: isRest || exercises.length === 0,
+          notes,
+          exercises,
+        });
+      }
+      if (days.length === 0) return null;
+      return { type: "setup_weekly_plan", days };
+    }
     case "navigate":
       return TABS.includes(a.tab as NavTab)
         ? { type: "navigate", tab: a.tab as NavTab }
@@ -284,6 +351,11 @@ export function describeAction(a: AgentAction): string {
           }`;
     case "add_supplement":
       return `Add supplement: ${a.name} (${a.dosage}, ${a.timing})`;
+    case "setup_weekly_plan": {
+      const trainingDays = a.days.filter((d) => !d.isRest).length;
+      const restDays = a.days.length - trainingDays;
+      return `Save weekly workout plan (${trainingDays} training days, ${restDays} rest days)`;
+    }
     case "navigate":
       return `Open ${a.tab}`;
   }
@@ -405,6 +477,60 @@ export const AGENT_TOOLS = [
             },
           },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "setup_weekly_plan",
+      description:
+        "Save or update the user's full weekly workout schedule (Monday–Sunday) with exercises, sets, target reps, muscle groups, and rest days.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                day: {
+                  type: "string",
+                  enum: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+                },
+                title: { type: "string" },
+                isRest: { type: "boolean" },
+                notes: { type: "string" },
+                exercises: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      muscleGroup: {
+                        type: "string",
+                        enum: [
+                          "Chest",
+                          "Back",
+                          "Legs",
+                          "Shoulders",
+                          "Arms",
+                          "Core",
+                          "Cardio",
+                        ],
+                      },
+                      sets: { type: "number" },
+                      targetReps: { type: "string" },
+                    },
+                    required: ["name"],
+                  },
+                },
+              },
+              required: ["day", "title", "isRest"],
+            },
+          },
+        },
+        required: ["days"],
       },
     },
   },
