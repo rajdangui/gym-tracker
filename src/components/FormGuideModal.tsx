@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -68,12 +69,12 @@ export default function FormGuideModal({
     };
   }, [topic, effectiveQuery]);
 
-  if (!topic || !guide) return null;
+  if (!topic || !guide || typeof document === "undefined") return null;
 
   const cues = customCues && customCues.length > 0 ? customCues : guide.cues;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <div className="safe-bottom animate-pop relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0c0c12] p-5 shadow-2xl sm:rounded-3xl sm:p-6">
         <button
           type="button"
@@ -184,6 +185,7 @@ export default function FormGuideModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
