@@ -248,7 +248,7 @@ export default function PulseAgent({
     <>
       {/* Floating Mascot + Small Prompt Bubble */}
       {!open && (
-        <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2 lg:bottom-6 lg:right-6">
+        <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-40 flex flex-col items-end gap-2 lg:bottom-6 lg:right-6">
           {!promptDismissed && (
             <div className="animate-pulse-float relative max-w-[230px] rounded-2xl border border-emerald-400/35 bg-zinc-950/95 px-3.5 py-2.5 pr-7 text-xs font-medium text-zinc-100 shadow-[0_10px_30px_rgba(0,0,0,0.75)] backdrop-blur-xl">
               <button

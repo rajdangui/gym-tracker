@@ -9,6 +9,8 @@ body {
   background-color: #060609;
   color: #f4f4f5;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -52,6 +54,11 @@ a {
   select,
   textarea {
     font-size: 16px !important;
+  }
+
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }
 

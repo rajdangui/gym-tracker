@@ -172,7 +172,7 @@ export function DateJumpModal({
       aria-label="Jump to date"
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-3xl border border-white/[0.12] bg-zinc-950/95 shadow-2xl"
+        className="safe-bottom max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-white/[0.12] bg-zinc-950/95 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -232,7 +232,7 @@ export function DateJumpModal({
                   setViewMonth(parsed.getMonth());
                 }
               }}
-              className="h-9 flex-1 rounded-xl border border-white/10 bg-zinc-900/90 px-3 text-xs font-medium text-white outline-none transition focus:border-emerald-500/50 [color-scheme:dark]"
+              className="h-9 min-w-0 flex-1 rounded-xl border border-white/10 bg-zinc-900/90 px-3 text-xs font-medium text-white outline-none transition focus:border-emerald-500/50 [color-scheme:dark]"
             />
             <button
               type="submit"

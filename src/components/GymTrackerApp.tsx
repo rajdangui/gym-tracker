@@ -717,7 +717,7 @@ export default function GymTrackerApp() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="pb-32 lg:pb-12 lg:pl-[272px]">
+      <div className="pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12 lg:pl-[272px]">
         {/* Sticky Frosted Header */}
         <header className="safe-top sticky top-0 z-20 border-b border-white/[0.06] bg-[#060609]/80 backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:px-8 lg:py-3.5">
