@@ -7,6 +7,7 @@ import {
   Check,
   Dumbbell,
   Flame,
+  PlayCircle,
   Scale,
   ShieldCheck,
   User,
@@ -32,6 +33,7 @@ import { EMPTY_PROFILE } from "@/lib/storage";
 import { fromCm, fromKg, toCm } from "@/lib/units";
 import WeightUnitToggle from "./WeightUnitToggle";
 import LengthUnitToggle from "./LengthUnitToggle";
+import FormGuideModal from "./FormGuideModal";
 
 interface ProfileCalculatorsProps {
   state: TrackerState;
@@ -100,6 +102,7 @@ export default function ProfileCalculators({
   // 1RM inputs
   const [liftWeight, setLiftWeight] = useState("");
   const [liftReps, setLiftReps] = useState("");
+  const [showMeasureGuide, setShowMeasureGuide] = useState(false);
 
   useEffect(() => {
     setWeightInput(
@@ -499,11 +502,20 @@ export default function ProfileCalculators({
         {calcTab === "bodyfat" && (
           <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="space-y-3 lg:col-span-6">
-              <p className="text-xs text-zinc-400">
-                <strong>U.S. Navy Circumference Method</strong> (Hodgdon &amp;
-                Beckett, 1984). Uses your Profile sex &amp; height plus tape
-                measurements in {lengthUnit}:
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-zinc-400">
+                  <strong>U.S. Navy Circumference Method</strong> (Hodgdon &amp;
+                  Beckett, 1984).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowMeasureGuide(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                >
+                  <PlayCircle className="h-3 w-3" />
+                  How to Measure
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-[11px] text-zinc-400">
@@ -828,6 +840,17 @@ export default function ProfileCalculators({
           ))}
         </div>
       </div>
+      <FormGuideModal
+        topic={showMeasureGuide ? "How to Measure Body Fat (U.S. Navy Method)" : null}
+        customSearchQuery="how to measure neck waist hip for navy body fat percentage"
+        customCues={[
+          "Stand relaxed—do not suck in your stomach or flex your neck.",
+          "Neck: measure just below the larynx (Adam's apple), tape sloping slightly downward in front.",
+          "Waist (Men): measure horizontally right at navel (belly button) level.",
+          "Waist & Hip (Women): waist at the narrowest point; hip at the widest point around glutes.",
+        ]}
+        onClose={() => setShowMeasureGuide(false)}
+      />
     </div>
   );
 }

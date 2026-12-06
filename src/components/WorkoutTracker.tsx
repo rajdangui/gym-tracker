@@ -7,6 +7,7 @@ import {
   Loader2,
   Pause,
   Play,
+  PlayCircle,
   Plus,
   RotateCcw,
   Sparkles,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/exercise-db";
 import { generateId } from "@/lib/date";
 import WeightUnitToggle from "./WeightUnitToggle";
+import FormGuideModal from "./FormGuideModal";
 
 interface WorkoutTrackerProps {
   workout: WorkoutLog | null;
@@ -59,6 +61,9 @@ export default function WorkoutTracker({
   // Workout title auto-recommend state
   const [titleSuggestions, setTitleSuggestions] = useState<string[]>([]);
   const [showTitleDropdown, setShowTitleDropdown] = useState(false);
+
+  // Active YouTube / 10-sec form guide modal
+  const [formGuideTopic, setFormGuideTopic] = useState<string | null>(null);
 
   useEffect(() => {
     const q = newExerciseName.trim();
@@ -560,13 +565,21 @@ export default function WorkoutTracker({
                 className="glass-card rounded-3xl p-5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-bold text-white">
                       {exercise.name}
                     </h3>
                     <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                       {exercise.muscleGroup}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setFormGuideTopic(exercise.name)}
+                      className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/20 active:scale-95"
+                    >
+                      <PlayCircle className="h-3 w-3" />
+                      Show Form
+                    </button>
                   </div>
                   <button
                     type="button"
@@ -757,6 +770,11 @@ export default function WorkoutTracker({
           </form>
         </div>
       )}
+      {/* 10-Second Form & YouTube Guide Modal */}
+      <FormGuideModal
+        topic={formGuideTopic}
+        onClose={() => setFormGuideTopic(null)}
+      />
     </div>
   );
 }
