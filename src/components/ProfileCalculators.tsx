@@ -30,7 +30,14 @@ import {
   calculateOneRepMax,
 } from "@/lib/calculators";
 import { EMPTY_PROFILE } from "@/lib/storage";
-import { fromCm, fromKg, toCm } from "@/lib/units";
+import {
+  cmToFeetInches,
+  feetInchesToCm,
+  fromCm,
+  fromKg,
+  parseHeightToCm,
+  toCm,
+} from "@/lib/units";
 import WeightUnitToggle from "./WeightUnitToggle";
 import LengthUnitToggle from "./LengthUnitToggle";
 import FormGuideModal from "./FormGuideModal";
@@ -71,9 +78,15 @@ export default function ProfileCalculators({
   const [age, setAge] = useState(profile.age !== null ? String(profile.age) : "");
   const [sex, setSex] = useState<BiologicalSex | "">(profile.sex ?? "");
   const [heightInput, setHeightInput] = useState(
-    profile.heightCm !== null
-      ? String(fromCm(profile.heightCm, lengthUnit))
-      : ""
+    profile.heightCm !== null ? String(Math.round(profile.heightCm * 10) / 10) : ""
+  );
+  const initialFtIn =
+    profile.heightCm !== null ? cmToFeetInches(profile.heightCm) : null;
+  const [heightFeetInput, setHeightFeetInput] = useState(
+    initialFtIn ? String(initialFtIn.feet) : ""
+  );
+  const [heightInchesInput, setHeightInchesInput] = useState(
+    initialFtIn ? String(initialFtIn.inches) : ""
   );
   const [activityLevel, setActivityLevel] = useState<ActivityLevel | "">(
     profile.activityLevel ?? ""
@@ -132,6 +145,24 @@ export default function ProfileCalculators({
     return v.trim() && !Number.isNaN(n) && n > 0 ? n : null;
   };
 
+  const resolveHeightCm = (): number | null => {
+    if (lengthUnit === "in") {
+      const ft = Number(heightFeetInput.trim());
+      const inc = Number(heightInchesInput.trim() || "0");
+      if (
+        heightFeetInput.trim() &&
+        !Number.isNaN(ft) &&
+        ft > 0 &&
+        !Number.isNaN(inc) &&
+        inc >= 0
+      ) {
+        return feetInchesToCm(ft, inc);
+      }
+      return null;
+    }
+    return parseHeightToCm(heightInput);
+  };
+
   const handleSwitchLengthUnit = (nextUnit: LengthUnit) => {
     if (nextUnit === lengthUnit) return;
     const convertInput = (raw: string) => {
@@ -140,7 +171,22 @@ export default function ProfileCalculators({
       const cm = toCm(n, lengthUnit);
       return String(fromCm(cm, nextUnit));
     };
-    setHeightInput(convertInput(heightInput));
+
+    const currentHeightCm = resolveHeightCm();
+    if (currentHeightCm !== null) {
+      if (nextUnit === "in") {
+        const { feet, inches } = cmToFeetInches(currentHeightCm);
+        setHeightFeetInput(String(feet));
+        setHeightInchesInput(String(inches));
+      } else {
+        setHeightInput(String(Math.round(currentHeightCm * 10) / 10));
+      }
+    } else {
+      setHeightInput("");
+      setHeightFeetInput("");
+      setHeightInchesInput("");
+    }
+
     setNeckInput(convertInput(neckInput));
     setWaistInput(convertInput(waistInput));
     setHipInput(convertInput(hipInput));
@@ -149,7 +195,7 @@ export default function ProfileCalculators({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    const hVal = parsedNum(heightInput);
+    const hCm = resolveHeightCm();
     const nVal = parsedNum(neckInput);
     const wVal = parsedNum(waistInput);
     const hpVal = parsedNum(hipInput);
@@ -157,7 +203,7 @@ export default function ProfileCalculators({
       name: name.trim() || null,
       age: parsedNum(age),
       sex: sex || null,
-      heightCm: hVal !== null ? Math.round(toCm(hVal, lengthUnit) * 10) / 10 : null,
+      heightCm: hCm !== null ? Math.round(hCm * 10) / 10 : null,
       activityLevel: activityLevel || null,
       fitnessGoal: fitnessGoal || null,
       neckCm: nVal !== null ? Math.round(toCm(nVal, lengthUnit) * 10) / 10 : null,
@@ -187,8 +233,7 @@ export default function ProfileCalculators({
         : rawWeight
       : null;
 
-  const rawHeight = parsedNum(heightInput);
-  const heightCmVal = rawHeight !== null ? toCm(rawHeight, lengthUnit) : null;
+  const heightCmVal = resolveHeightCm();
   const rawNeck = parsedNum(neckInput);
   const neckCmVal = rawNeck !== null ? toCm(rawNeck, lengthUnit) : null;
   const rawWaist = parsedNum(waistInput);
@@ -346,20 +391,67 @@ export default function ProfileCalculators({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
-              Height ({lengthUnit})
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min={20}
-              max={260}
-              value={heightInput}
-              onChange={(e) => setHeightInput(e.target.value)}
-              placeholder={lengthUnit === "cm" ? "e.g. 175" : "e.g. 68.9"}
-              className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500"
-            />
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label className="block text-[11px] font-medium text-zinc-400">
+                Height ({lengthUnit === "cm" ? "cm" : "ft / in"})
+              </label>
+              {heightCmVal !== null && (
+                <span className="tabular-nums text-[10px] font-medium text-zinc-500">
+                  {lengthUnit === "cm"
+                    ? (() => {
+                        const f = cmToFeetInches(heightCmVal);
+                        return `= ${f.feet}'${f.inches}"`;
+                      })()
+                    : `= ${Math.round(heightCmVal * 10) / 10} cm`}
+                </span>
+              )}
+            </div>
+            {lengthUnit === "cm" ? (
+              <input
+                type="text"
+                inputMode="decimal"
+                value={heightInput}
+                onChange={(e) => setHeightInput(e.target.value)}
+                placeholder="e.g. 175 or 5'10"
+                className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500"
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="relative">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={8}
+                    value={heightFeetInput}
+                    onChange={(e) => setHeightFeetInput(e.target.value)}
+                    placeholder="5"
+                    aria-label="Height feet"
+                    className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 pr-8 text-sm text-white outline-none focus:border-emerald-500"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-zinc-500">
+                    ft
+                  </span>
+                </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.5"
+                    min={0}
+                    max={11.9}
+                    value={heightInchesInput}
+                    onChange={(e) => setHeightInchesInput(e.target.value)}
+                    placeholder="10"
+                    aria-label="Height inches"
+                    className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 pr-8 text-sm text-white outline-none focus:border-emerald-500"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-zinc-500">
+                    in
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div>

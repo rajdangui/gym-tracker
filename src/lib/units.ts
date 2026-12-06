@@ -30,6 +30,34 @@ export function fromCm(cm: number, unit: LengthUnit, decimals = 1): number {
   return Math.round(raw * factor) / factor;
 }
 
+export function cmToFeetInches(cm: number): { feet: number; inches: number } {
+  const totalInches = Math.round(cm * IN_PER_CM);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  return { feet, inches };
+}
+
+export function feetInchesToCm(feet: number, inches: number): number {
+  const totalInches = feet * 12 + inches;
+  return Math.round(totalInches * CM_PER_IN * 10) / 10;
+}
+
+export function parseHeightToCm(raw: string): number | null {
+  const s = raw.trim();
+  if (!s) return null;
+  // Support 5'10, 5' 10", 5ft 10in
+  const ftInMatch = s.match(/^(\d+)\s*(?:'|ft|feet)\s*(\d+(?:\.\d+)?)?\s*(?:"|in)?$/i);
+  if (ftInMatch) {
+    const ft = Number(ftInMatch[1]);
+    const inch = Number(ftInMatch[2] || "0");
+    if (Number.isFinite(ft) && Number.isFinite(inch) && ft > 0) {
+      return feetInchesToCm(ft, inch);
+    }
+  }
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export function convertWeight(
   value: number,
   from: WeightUnit,
