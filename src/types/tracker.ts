@@ -17,7 +17,8 @@ export type NavTab =
   | "calories"
   | "water"
   | "progress"
-  | "profile";
+  | "profile"
+  | "settings";
 
 export type BiologicalSex = "male" | "female";
 

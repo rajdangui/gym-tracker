@@ -3,16 +3,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Calendar,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Cloud,
-  CloudOff,
   Droplets,
   Dumbbell,
   Flame,
   LayoutDashboard,
-  Loader2,
+  Settings,
   Sparkles,
   TrendingUp,
   User,
@@ -64,10 +61,10 @@ import WorkoutTracker from "./WorkoutTracker";
 import CalorieTracker from "./CalorieTracker";
 import WaterTracker from "./WaterTracker";
 import ProgressSettings from "./ProgressSettings";
-import AuthCloudModal from "./AuthCloudModal";
 import PwaInstallButton from "./PwaInstallButton";
 import ProfileCalculators from "./ProfileCalculators";
 import WeightUnitToggle from "./WeightUnitToggle";
+import AppSettings from "./AppSettings";
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -125,6 +122,22 @@ const NAV_ITEMS: Array<{
     activeBg: "bg-sky-500/12 text-white ring-1 ring-sky-500/25",
     dotColor: "bg-sky-400",
   },
+  {
+    id: "settings",
+    label: "App Settings",
+    icon: Settings,
+    accent: "text-zinc-200",
+    activeBg: "bg-white/[0.08] text-white ring-1 ring-white/15",
+    dotColor: "bg-emerald-400",
+  },
+];
+
+const MOBILE_DOCK_TABS: NavTab[] = [
+  "overview",
+  "workout",
+  "calories",
+  "water",
+  "progress",
 ];
 
 export default function GymTrackerApp() {
@@ -137,7 +150,6 @@ export default function GymTrackerApp() {
   const [session, setSession] = useState<CloudAuthSession | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("offline-guest");
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [waterReminderBanner, setWaterReminderBanner] = useState<{
     slotId: string;
     time: string;
@@ -566,36 +578,22 @@ export default function GymTrackerApp() {
 
           <button
             type="button"
-            onClick={() => setAuthModalOpen(true)}
+            onClick={() => setActiveTab("profile")}
             className="glass-card glass-card-hover flex w-full items-center justify-between rounded-2xl p-3.5 text-left"
           >
             <div className="min-w-0 flex-1 pr-2">
               <p className="truncate text-xs font-semibold text-white">
-                {session
-                  ? session.displayName || session.email
-                  : "Sign In to Cloud"}
+                {state.profile?.name ||
+                  session?.displayName ||
+                  "Your Profile"}
               </p>
               <p className="truncate text-[11px] text-zinc-400">
-                {!session
-                  ? "Sync across phone & PC"
-                  : syncStatus === "syncing"
-                  ? "Syncing to cloud..."
-                  : syncStatus === "error"
-                  ? "Saved locally (offline)"
-                  : "Cloud synced"}
+                Profile &amp; Calculators
               </p>
             </div>
-            {!session ? (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-                <Cloud className="h-4 w-4" />
-              </div>
-            ) : syncStatus === "syncing" ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-400" />
-            ) : syncStatus === "error" ? (
-              <CloudOff className="h-4 w-4 shrink-0 text-amber-400" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            )}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
+              <User className="h-4 w-4" />
+            </div>
           </button>
 
           <div className="glass-card rounded-2xl p-4">
@@ -642,20 +640,37 @@ export default function GymTrackerApp() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <WeightUnitToggle
                   unit={state.goals.weightUnit}
                   onChange={handleChangeWeightUnit}
                   compact
                 />
-                <PwaInstallButton />
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                  onClick={() => setActiveTab("profile")}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                    activeTab === "profile"
+                      ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
+                      : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                  }`}
                 >
-                  <Cloud className="h-3.5 w-3.5" />
-                  <span>{session ? "Synced" : "Sign In"}</span>
+                  <User className="h-3.5 w-3.5" />
+                  <span className="max-w-[72px] truncate">
+                    {state.profile?.name || "Profile"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("settings")}
+                  aria-label="App Settings"
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                    activeTab === "settings"
+                      ? "border-white/25 bg-white/15 text-white"
+                      : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
+                  }`}
+                >
+                  <Settings className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -850,34 +865,54 @@ export default function GymTrackerApp() {
               onUpdateProfile={handleUpdateProfile}
             />
           )}
+
+          {activeTab === "settings" && (
+            <AppSettings
+              state={state}
+              selectedDate={selectedDate}
+              session={session}
+              syncStatus={syncStatus}
+              lastSyncedAt={lastSyncedAt}
+              onAuthenticated={handleAuthenticated}
+              onSignOut={handleSignOut}
+              onManualSync={handleManualSync}
+              onChangeWeightUnit={handleChangeWeightUnit}
+              onToggleReminders={handleToggleReminders}
+              onClearWaterPlan={handleClearWaterPlan}
+              onImportState={setState}
+              onResetAll={handleResetAll}
+            />
+          )}
         </main>
       </div>
 
       {/* Floating Glass Mobile Bottom Dock */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 px-2 lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`relative flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-all ${
-                  active ? "bg-white/[0.09] text-white" : "text-zinc-500"
-                }`}
-              >
-                <Icon className={`h-4 w-4 ${active ? item.accent : ""}`} />
-                <span>{item.label}</span>
-                {active && (
-                  <span
-                    className={`absolute -top-0.5 h-1 w-4 rounded-full ${item.dotColor}`}
-                  />
-                )}
-              </button>
-            );
-          })}
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 px-3 lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+          {NAV_ITEMS.filter((item) => MOBILE_DOCK_TABS.includes(item.id)).map(
+            (item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`relative flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-all ${
+                    active ? "bg-white/[0.09] text-white" : "text-zinc-500"
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 ${active ? item.accent : ""}`} />
+                  <span>{item.label}</span>
+                  {active && (
+                    <span
+                      className={`absolute -top-0.5 h-1 w-4 rounded-full ${item.dotColor}`}
+                    />
+                  )}
+                </button>
+              );
+            }
+          )}
         </div>
       </nav>
 
@@ -896,18 +931,6 @@ export default function GymTrackerApp() {
         goals={state.goals}
         hasWaterPlan={Boolean(state.waterPlan?.slots?.length)}
         onExecuteActions={handleExecuteAgentActions}
-      />
-
-      {/* Firebase Auth & Cloud Sync Modal */}
-      <AuthCloudModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        session={session}
-        syncStatus={syncStatus}
-        lastSyncedAt={lastSyncedAt}
-        onAuthenticated={handleAuthenticated}
-        onSignOut={handleSignOut}
-        onManualSync={handleManualSync}
       />
     </div>
   );

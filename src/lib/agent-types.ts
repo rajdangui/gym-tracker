@@ -46,6 +46,7 @@ const TABS: NavTab[] = [
   "water",
   "progress",
   "profile",
+  "settings",
 ];
 const MEALS: MealCategory[] = ["Breakfast", "Lunch", "Dinner", "Snacks"];
 const MUSCLES = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"];
@@ -336,7 +337,7 @@ export const AGENT_TOOLS = [
         properties: {
           tab: {
             type: "string",
-            enum: ["overview", "workout", "calories", "water", "progress", "profile"],
+            enum: ["overview", "workout", "calories", "water", "progress", "profile", "settings"],
           },
         },
         required: ["tab"],
