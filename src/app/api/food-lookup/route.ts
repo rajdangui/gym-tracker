@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { type FoodLookupItem, searchLocalFoods } from "@/lib/nutrition-db";
+import {
+  checkScopedRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/agent-security";
 
 const OFF_HEADERS = {
   "User-Agent": "IronPulseGymTracker/1.0 (https://gym-tracker-xi-umber.vercel.app)",
@@ -48,6 +53,11 @@ function mapOffProduct(p: OpenFoodFactsProduct): FoodLookupItem | null {
 }
 
 export async function GET(request: NextRequest) {
+  const rate = checkScopedRateLimit("food-lookup", getClientIp(request), 35, 60_000);
+  if (!rate.allowed) {
+    return rateLimitResponse(rate.retryAfterSec, "food searches");
+  }
+
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim();
 
@@ -66,6 +76,9 @@ export async function GET(request: NextRequest) {
       headers: OFF_HEADERS,
       signal: AbortSignal.timeout(4500),
     });
+    if (res.status === 429) {
+      return rateLimitResponse(15, "food database searches");
+    }
     if (res.ok) {
       const data = await res.json();
       const products = Array.isArray(data?.products) ? data.products : [];

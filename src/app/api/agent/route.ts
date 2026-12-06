@@ -158,6 +158,18 @@ Security & Safety Rules:
           signal: AbortSignal.timeout(12000),
         });
 
+        if (aiRes.status === 429) {
+          return NextResponse.json(
+            {
+              error:
+                "Pulse AI is getting too many requests right now. Please wait 15s and try again.",
+              code: "RATE_LIMITED",
+              retryAfterSec: 15,
+            },
+            { status: 429, headers: { "Retry-After": "15" } }
+          );
+        }
+
         if (aiRes.ok) {
           const payload = await aiRes.json();
           const msg = payload?.choices?.[0]?.message;

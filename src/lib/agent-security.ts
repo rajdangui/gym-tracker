@@ -1,3 +1,5 @@
+import { NextRequest, NextResponse } from "next/server";
+
 const RATE_WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 25;
 
@@ -8,17 +10,30 @@ interface RateBucket {
 
 const buckets = new Map<string, RateBucket>();
 
-export function checkRateLimit(clientKey: string): {
+export function getClientIp(request: NextRequest): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "anonymous"
+  );
+}
+
+export function checkScopedRateLimit(
+  scope: string,
+  clientKey: string,
+  maxRequests = MAX_REQUESTS_PER_WINDOW,
+  windowMs = RATE_WINDOW_MS
+): {
   allowed: boolean;
   retryAfterSec: number;
 } {
   const now = Date.now();
-  const existing = buckets.get(clientKey);
+  const key = `${scope}:${clientKey}`;
+  const existing = buckets.get(key);
 
   if (!existing || now > existing.resetAt) {
-    buckets.set(clientKey, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    // Prune stale entries occasionally
-    if (buckets.size > 500) {
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
+    if (buckets.size > 1000) {
       for (const [k, v] of buckets.entries()) {
         if (now > v.resetAt) buckets.delete(k);
       }
@@ -26,7 +41,7 @@ export function checkRateLimit(clientKey: string): {
     return { allowed: true, retryAfterSec: 0 };
   }
 
-  if (existing.count >= MAX_REQUESTS_PER_WINDOW) {
+  if (existing.count >= maxRequests) {
     return {
       allowed: false,
       retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
@@ -35,6 +50,33 @@ export function checkRateLimit(clientKey: string): {
 
   existing.count += 1;
   return { allowed: true, retryAfterSec: 0 };
+}
+
+export function checkRateLimit(clientKey: string): {
+  allowed: boolean;
+  retryAfterSec: number;
+} {
+  return checkScopedRateLimit("agent", clientKey, MAX_REQUESTS_PER_WINDOW, RATE_WINDOW_MS);
+}
+
+export function rateLimitResponse(
+  retryAfterSec: number,
+  actionLabel = "requests"
+): NextResponse {
+  const secs = Math.max(1, retryAfterSec);
+  return NextResponse.json(
+    {
+      error: `Too many ${actionLabel} in a short time. Please wait ${secs}s and try again.`,
+      code: "RATE_LIMITED",
+      retryAfterSec: secs,
+    },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(secs),
+      },
+    }
+  );
 }
 
 export interface SafeChatMessage {

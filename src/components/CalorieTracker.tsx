@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  AlertCircle,
   Flame,
   Loader2,
   Plus,
@@ -14,7 +15,11 @@ import {
 } from "lucide-react";
 import type { FoodEntry, MealCategory, UserGoals } from "@/types/tracker";
 import { FOOD_PRESETS } from "@/lib/presets";
-import type { FoodLookupItem, MealEstimateResult } from "@/lib/nutrition-db";
+import {
+  type FoodLookupItem,
+  type MealEstimateResult,
+  searchLocalFoods,
+} from "@/lib/nutrition-db";
 import { formatTimeNow, generateId } from "@/lib/date";
 
 interface CalorieTrackerProps {
@@ -48,6 +53,8 @@ export default function CalorieTracker({
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<FoodLookupItem[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [showFoodDropdown, setShowFoodDropdown] = useState(false);
   const [servingMultiplier, setServingMultiplier] = useState<number>(1);
 
   // AI Estimator tab state
@@ -77,18 +84,66 @@ export default function CalorieTracker({
       ? Math.min(100, (totalCalories / goals.calories) * 100)
       : 0;
 
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearchError(null);
+      setSearching(false);
+      return;
+    }
+
+    // Instant local SEO food matches while typing
+    setSearchResults(searchLocalFoods(q));
+    if (q.length < 2) return;
+
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/food-lookup?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (res.status === 429 || !res.ok) {
+          setSearchError(
+            data?.error ||
+              "You're searching foods too fast. Please wait a few seconds and try again."
+          );
+        } else {
+          setSearchError(null);
+          if (Array.isArray(data?.items)) {
+            setSearchResults(data.items);
+          }
+        }
+      } catch {
+        // Keep instant local matches if offline/network error
+      } finally {
+        setSearching(false);
+      }
+    }, 280);
+
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
 
+    setShowFoodDropdown(false);
     setSearching(true);
+    setSearchError(null);
     try {
       const res = await fetch(`/api/food-lookup?q=${encodeURIComponent(q)}`);
       const data = await res.json();
-      setSearchResults(Array.isArray(data?.items) ? data.items : []);
+      if (res.status === 429 || !res.ok) {
+        setSearchError(
+          data?.error ||
+            "You're searching foods too fast. Please wait a few seconds and try again."
+        );
+      } else {
+        setSearchResults(Array.isArray(data?.items) ? data.items : []);
+      }
     } catch {
-      setSearchResults([]);
+      setSearchError("Network error while searching foods. Please try again.");
     } finally {
       setSearching(false);
     }
@@ -361,15 +416,53 @@ export default function CalorieTracker({
           {/* TAB 1: GLOBAL & INDIAN FOOD SEARCH */}
           {logTab === "search" && (
             <div className="space-y-3">
-              <form onSubmit={handleSearch} className="flex gap-2">
-                <input
-                  type="text"
-                  inputMode="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search foods (e.g. chicken, roti, paneer, oats)..."
-                  className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
-                />
+              <form onSubmit={handleSearch} className="relative flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    type="text"
+                    inputMode="search"
+                    value={searchQuery}
+                    onFocus={() => setShowFoodDropdown(true)}
+                    onBlur={() =>
+                      window.setTimeout(() => setShowFoodDropdown(false), 180)
+                    }
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowFoodDropdown(true);
+                    }}
+                    placeholder="Search foods (e.g. chicken, roti, paneer, oats)..."
+                    className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                  />
+                  {showFoodDropdown &&
+                    searchQuery.trim().length > 0 &&
+                    searchResults.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                        <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Recommended Foods (tap to select)
+                        </p>
+                        {searchResults.slice(0, 6).map((item) => (
+                          <button
+                            key={`ac-${item.id}`}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setSearchQuery(item.name);
+                              setShowFoodDropdown(false);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-orange-500/15"
+                          >
+                            <span className="truncate font-semibold text-zinc-100">
+                              {item.name}
+                              {item.brand ? ` · ${item.brand}` : ""}
+                            </span>
+                            <span className="shrink-0 text-[10px] font-semibold text-orange-300 tabular-nums">
+                              {item.calories} kcal
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                </div>
                 <button
                   type="submit"
                   disabled={searching}
@@ -383,6 +476,13 @@ export default function CalorieTracker({
                   Search
                 </button>
               </form>
+
+              {searchError && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>{searchError}</span>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <span className="shrink-0">Portion:</span>

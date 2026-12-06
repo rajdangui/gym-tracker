@@ -4,12 +4,22 @@ import {
   estimateMealLocally,
 } from "@/lib/nutrition-db";
 import { emitApiMetric } from "@/lib/metrics";
+import {
+  checkScopedRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/agent-security";
 
 const AI_GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 const DEFAULT_GATEWAY_MODEL =
   process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash";
 
 export async function POST(request: NextRequest) {
+  const rate = checkScopedRateLimit("estimate-meal", getClientIp(request), 20, 60_000);
+  if (!rate.allowed) {
+    return rateLimitResponse(rate.retryAfterSec, "AI meal estimations");
+  }
+
   const startedAt = performance.now();
   try {
     const body = (await request.json()) as { description?: string };
@@ -63,6 +73,10 @@ export async function POST(request: NextRequest) {
           }),
           signal: AbortSignal.timeout(8000),
         });
+
+        if (aiRes.status === 429) {
+          return rateLimitResponse(15, "AI meal estimations");
+        }
 
         if (aiRes.ok) {
           const payload = await aiRes.json();

@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  checkScopedRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/agent-security";
 
 export async function GET(request: NextRequest) {
+  const rate = checkScopedRateLimit("youtube-guide", getClientIp(request), 25, 60_000);
+  if (!rate.allowed) {
+    return rateLimitResponse(rate.retryAfterSec, "form guide video lookups");
+  }
+
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() ?? "";
 
@@ -22,6 +32,9 @@ export async function GET(request: NextRequest) {
         )}&key=${encodeURIComponent(ytKey)}`,
         { signal: AbortSignal.timeout(4000) }
       );
+      if (apiRes.status === 429) {
+        return rateLimitResponse(15, "YouTube video guide requests");
+      }
       if (apiRes.ok) {
         const data = await apiRes.json();
         const item = data?.items?.[0];
@@ -46,6 +59,9 @@ export async function GET(request: NextRequest) {
       signal: AbortSignal.timeout(4500),
     });
 
+    if (res.status === 429) {
+      return rateLimitResponse(15, "YouTube video guide requests");
+    }
     if (res.ok) {
       const html = await res.text();
       const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);

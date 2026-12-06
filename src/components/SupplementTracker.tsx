@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
+  Loader2,
   Pill,
   PlayCircle,
   Plus,
@@ -106,6 +108,64 @@ export default function SupplementTracker({
   const [timing, setTiming] = useState<SupplementTiming>("Morning");
   const [notes, setNotes] = useState("");
   const [showGuide, setShowGuide] = useState(false);
+
+  // Supplement SEO auto-recommend state
+  const [supSuggestions, setSupSuggestions] = useState<
+    Array<{
+      name: string;
+      dosage: string;
+      timing: SupplementTiming;
+      notes?: string;
+    }>
+  >([]);
+  const [showSupDropdown, setShowSupDropdown] = useState(false);
+  const [loadingSupSuggest, setLoadingSupSuggest] = useState(false);
+  const [supSuggestError, setSupSuggestError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const q = name.trim();
+    if (!q) {
+      setSupSuggestions([]);
+      setLoadingSupSuggest(false);
+      setSupSuggestError(null);
+      return;
+    }
+
+    const lower = q.toLowerCase();
+    const localMatches = SUPPLEMENT_PRESETS.filter((p) =>
+      p.name.toLowerCase().includes(lower)
+    );
+    setSupSuggestions(localMatches);
+
+    if (q.length < 2 || !showSupDropdown) return;
+
+    setLoadingSupSuggest(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/exercise-suggest?mode=supplement&q=${encodeURIComponent(q)}`
+        );
+        const data = await res.json();
+        if (res.status === 429 || !res.ok) {
+          setSupSuggestError(
+            data?.error ||
+              "Too many supplement searches right now. Please wait a few seconds."
+          );
+        } else {
+          setSupSuggestError(null);
+          if (Array.isArray(data?.supplements)) {
+            setSupSuggestions(data.supplements);
+          }
+        }
+      } catch {
+        // Keep instant local matches
+      } finally {
+        setLoadingSupSuggest(false);
+      }
+    }, 260);
+
+    return () => window.clearTimeout(timer);
+  }, [name, showSupDropdown]);
 
   const total = supplements.length;
   const takenCount = supplements.filter((s) => takenIds.includes(s.id)).length;
@@ -292,10 +352,61 @@ export default function SupplementTracker({
             type="text"
             required
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onFocus={() => setShowSupDropdown(true)}
+            onBlur={() =>
+              window.setTimeout(() => setShowSupDropdown(false), 180)
+            }
+            onChange={(e) => {
+              setName(e.target.value);
+              setShowSupDropdown(true);
+            }}
             placeholder="Supplement name (e.g. Creatine Monohydrate)"
             className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-teal-500"
           />
+
+          <div className="relative">
+            {loadingSupSuggest && (
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] text-teal-300">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span>Finding supplement recommendations...</span>
+              </div>
+            )}
+            {showSupDropdown && supSuggestions.length > 0 && (
+              <div className="mb-2 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Recommended Supplements (tap to auto-fill)
+                </p>
+                {supSuggestions.map((s) => (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setName(s.name);
+                      if (s.dosage) setDosage(s.dosage);
+                      setTiming(s.timing);
+                      if (s.notes) setNotes(s.notes);
+                      setShowSupDropdown(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-teal-500/15"
+                  >
+                    <span className="truncate font-semibold text-zinc-100">
+                      {s.name}
+                    </span>
+                    <span className="shrink-0 text-[10px] font-medium text-teal-300">
+                      {s.dosage} · {s.timing}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {supSuggestError && (
+              <div className="mb-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span>{supSuggestError}</span>
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <input

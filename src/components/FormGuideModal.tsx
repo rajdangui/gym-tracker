@@ -28,6 +28,7 @@ export default function FormGuideModal({
   const [videoId, setVideoId] = useState<string | null>(null);
   const [searchUrl, setSearchUrl] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [guideError, setGuideError] = useState<string | null>(null);
 
   const guide = topic ? getQuickFormGuide(topic) : null;
   const effectiveQuery = customSearchQuery || guide?.searchQuery || "";
@@ -37,9 +38,19 @@ export default function FormGuideModal({
     let cancelled = false;
     setLoading(true);
     setVideoId(null);
+    setGuideError(null);
 
     fetch(`/api/youtube-guide?q=${encodeURIComponent(effectiveQuery)}`)
-      .then((res) => res.json())
+      .then(async (res) => {
+        const data = await res.json();
+        if (res.status === 429 || !res.ok) {
+          throw new Error(
+            data?.error ||
+              "Video guide lookup is busy right now. Please wait a few seconds."
+          );
+        }
+        return data;
+      })
       .then((data) => {
         if (cancelled) return;
         setVideoId(typeof data?.videoId === "string" ? data.videoId : null);
@@ -51,9 +62,12 @@ export default function FormGuideModal({
               )}`
         );
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
         setVideoId(null);
+        if (err instanceof Error && err.message) {
+          setGuideError(err.message);
+        }
         setSearchUrl(
           `https://www.youtube.com/results?search_query=${encodeURIComponent(
             effectiveQuery
@@ -115,9 +129,13 @@ export default function FormGuideModal({
           ) : (
             <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 p-4 text-center">
               <PlayCircle className="h-8 w-8 text-rose-400" />
-              <p className="text-xs text-zinc-300">
-                Tap below to watch quick 10-second form tutorials on YouTube:
-              </p>
+              {guideError ? (
+                <p className="max-w-xs text-xs text-amber-300">{guideError}</p>
+              ) : (
+                <p className="text-xs text-zinc-300">
+                  Tap below to watch quick 10-second form tutorials on YouTube:
+                </p>
+              )}
               <a
                 href={
                   searchUrl ||

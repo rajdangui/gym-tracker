@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  AlertCircle,
   Check,
   Dumbbell,
   Loader2,
@@ -61,6 +62,7 @@ export default function WorkoutTracker({
   // Workout title auto-recommend state
   const [titleSuggestions, setTitleSuggestions] = useState<string[]>([]);
   const [showTitleDropdown, setShowTitleDropdown] = useState(false);
+  const [suggestError, setSuggestError] = useState<string | null>(null);
 
   // Active YouTube / 10-sec form guide modal
   const [formGuideTopic, setFormGuideTopic] = useState<string | null>(null);
@@ -84,8 +86,16 @@ export default function WorkoutTracker({
           `/api/exercise-suggest?mode=exercise&q=${encodeURIComponent(q)}`
         );
         const data = await res.json();
-        if (Array.isArray(data?.exercises)) {
-          setExerciseSuggestions(data.exercises);
+        if (res.status === 429 || !res.ok) {
+          setSuggestError(
+            data?.error ||
+              "Too many suggestion requests right now. Please wait a few seconds."
+          );
+        } else {
+          setSuggestError(null);
+          if (Array.isArray(data?.exercises)) {
+            setExerciseSuggestions(data.exercises);
+          }
         }
       } catch {
         // Keep instant local suggestions
@@ -108,8 +118,16 @@ export default function WorkoutTracker({
           `/api/exercise-suggest?mode=workout&q=${encodeURIComponent(q)}`
         );
         const data = await res.json();
-        if (Array.isArray(data?.titles)) {
-          setTitleSuggestions(data.titles);
+        if (res.status === 429 || !res.ok) {
+          setSuggestError(
+            data?.error ||
+              "Too many suggestion requests right now. Please wait a few seconds."
+          );
+        } else {
+          setSuggestError(null);
+          if (Array.isArray(data?.titles)) {
+            setTitleSuggestions(data.titles);
+          }
         }
       } catch {
         // Keep local title suggestions
@@ -716,6 +734,13 @@ export default function WorkoutTracker({
               />
               {loadingExerciseSuggest && (
                 <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-emerald-400" />
+              )}
+
+              {suggestError && (
+                <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>{suggestError}</span>
+                </div>
               )}
 
               {showExerciseDropdown && exerciseSuggestions.length > 0 && (
