@@ -4,10 +4,11 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Camera,
+  FileText,
   Flame,
   Loader2,
   Plus,
-  RotateCcw,
+  ScanBarcode,
   Search,
   Sparkles,
   Target,
@@ -15,9 +16,15 @@ import {
   Upload,
   Utensils,
   Wand2,
+  X,
 } from "lucide-react";
 import type { FoodEntry, MealCategory, UserGoals } from "@/types/tracker";
-import type { PhotoFoodAnalysis } from "@/app/api/analyze-food-photo/route";
+import type { BarcodeProductNutrition } from "@/app/api/barcode-lookup/route";
+import {
+  detectBarcodeFromFile,
+  loadHtml5Qrcode,
+  runOnDeviceLabelOcr,
+} from "@/lib/label-ocr";
 import { FOOD_PRESETS } from "@/lib/presets";
 import {
   type FoodLookupItem,
@@ -111,16 +118,39 @@ export default function CalorieTracker({
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
 
-  // Photo Scan state
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const galleryInputRef = useRef<HTMLInputElement | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [photoHint, setPhotoHint] = useState("");
-  const [photoScanning, setPhotoScanning] = useState(false);
-  const [photoAnalysis, setPhotoAnalysis] =
-    useState<PhotoFoodAnalysis | null>(null);
-  const [photoGrams, setPhotoGrams] = useState("100");
-  const [photoError, setPhotoError] = useState<string | null>(null);
+interface ScannedNutritionResult {
+  title: string;
+  brand?: string;
+  unitLabel: "g" | "ml";
+  defaultGrams: number;
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  sugarPer100g: number;
+  fatPer100g: number;
+  fiberPer100g: number;
+  sodiumMgPer100g: number;
+  sourceLabel: string;
+  rawOcrText?: string;
+}
+
+  // Barcode & On-Device OCR Scanner state
+  const [scanSubMode, setScanSubMode] = useState<"barcode" | "ocr">("barcode");
+  const barcodePhotoRef = useRef<HTMLInputElement | null>(null);
+  const ocrCameraRef = useRef<HTMLInputElement | null>(null);
+  const ocrGalleryRef = useRef<HTMLInputElement | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const liveScannerRef = useRef<any>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [manualBarcode, setManualBarcode] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<number | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scannedResult, setScannedResult] =
+    useState<ScannedNutritionResult | null>(null);
+  const [scannedTitle, setScannedTitle] = useState("");
+  const [scannedGrams, setScannedGrams] = useState("100");
+  const [showRawOcr, setShowRawOcr] = useState(false);
 
   const hasEntries = foodEntries.length > 0;
   const totalCalories = foodEntries.reduce((s, f) => s + f.calories, 0);
@@ -257,108 +287,231 @@ export default function CalorieTracker({
     setEstimateResult(null);
   };
 
-  const analyzeFoodDataUrl = async (dataUrl: string, hintText?: string) => {
-    setPhotoScanning(true);
-    setPhotoError(null);
-    setPhotoAnalysis(null);
-    try {
-      const res = await fetch("/api/analyze-food-photo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageDataUrl: dataUrl,
-          hint: (hintText ?? photoHint).trim() || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (res.status === 429 || !res.ok || !data?.analysis) {
-        setPhotoError(
-          data?.error ||
-            "Could not analyze this photo right now. Please try again."
-        );
-      } else {
-        const analysis = data.analysis as PhotoFoodAnalysis;
-        setPhotoAnalysis(analysis);
-        setPhotoGrams(String(analysis.estimatedGrams || 100));
+  const stopLiveCamera = async () => {
+    const inst = liveScannerRef.current;
+    liveScannerRef.current = null;
+    setCameraActive(false);
+    if (inst) {
+      try {
+        await inst.stop();
+      } catch {
+        // ignore if already stopped
       }
-    } catch {
-      setPhotoError("Network error while scanning photo. Please try again.");
-    } finally {
-      setPhotoScanning(false);
+      try {
+        inst.clear();
+      } catch {
+        // ignore
+      }
     }
   };
 
-  const handlePhotoFileSelected = async (
+  useEffect(() => {
+    return () => {
+      if (liveScannerRef.current) {
+        liveScannerRef.current.stop().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (logTab !== "photo" || scanSubMode !== "barcode") {
+      void stopLiveCamera();
+    }
+  }, [logTab, scanSubMode]);
+
+  const lookupBarcode = async (code: string) => {
+    const clean = code.trim();
+    if (!/^\d{8,14}$/.test(clean)) {
+      setScanError("Please enter or scan a valid 8–14 digit barcode.");
+      return;
+    }
+    setScanBusy(true);
+    setScanError(null);
+    setScannedResult(null);
+    try {
+      const res = await fetch(
+        `/api/barcode-lookup?code=${encodeURIComponent(clean)}`
+      );
+      const data = await res.json();
+      if (!res.ok || !data?.product) {
+        setScanError(
+          data?.error ||
+            "Could not find that barcode. Try scanning the Nutrition Facts label with Label OCR."
+        );
+        return;
+      }
+      const p = data.product as BarcodeProductNutrition;
+      setScannedResult({
+        title: p.name,
+        brand: p.brand,
+        unitLabel: p.unitLabel,
+        defaultGrams: p.defaultGrams,
+        caloriesPer100g: p.caloriesPer100g,
+        proteinPer100g: p.proteinPer100g,
+        carbsPer100g: p.carbsPer100g,
+        sugarPer100g: p.sugarPer100g,
+        fatPer100g: p.fatPer100g,
+        fiberPer100g: p.fiberPer100g,
+        sodiumMgPer100g: p.sodiumMgPer100g,
+        sourceLabel: `Barcode #${p.barcode}`,
+      });
+      setScannedTitle(p.brand ? `${p.name} · ${p.brand}` : p.name);
+      setScannedGrams(String(p.defaultGrams || 100));
+    } catch {
+      setScanError("Network error looking up barcode. Please try again.");
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const startLiveBarcodeCamera = async () => {
+    setScanError(null);
+    setScannedResult(null);
+    setCameraActive(true);
+    try {
+      const { Html5Qrcode } = await loadHtml5Qrcode();
+      // Allow React to mount #ironpulse-barcode-reader
+      await new Promise((r) => setTimeout(r, 80));
+      const scanner = new Html5Qrcode("ironpulse-barcode-reader");
+      liveScannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 120 } },
+        (decodedText: string) => {
+          const clean = decodedText?.trim();
+          if (clean && /^\d{8,14}$/.test(clean)) {
+            setManualBarcode(clean);
+            void stopLiveCamera();
+            void lookupBarcode(clean);
+          }
+        },
+        () => {
+          // ignore per-frame decode misses
+        }
+      );
+    } catch {
+      await stopLiveCamera();
+      setScanError(
+        "Could not access camera. Allow camera permission in browser settings, or use 'Scan Barcode Photo' / manual entry."
+      );
+    }
+  };
+
+  const handleBarcodePhotoSelected = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/jpg",
-      "image/png",
-      "image/webp",
-      "image/heic",
-      "image/heif",
-    ];
-    if (file.type && !allowedTypes.includes(file.type.toLowerCase())) {
-      setPhotoError(
-        "Unsupported file type. Please use a JPEG, PNG, WebP, or HEIC photo."
-      );
-      return;
-    }
-
-    if (file.size > 20 * 1024 * 1024) {
-      setPhotoError("Photo is too large (max 20 MB). Please choose a smaller image.");
-      return;
-    }
-
-    setPhotoError(null);
+    setScanBusy(true);
+    setScanError(null);
+    setScannedResult(null);
     try {
-      const compressed = await compressImageToDataUrl(file);
-      setPhotoPreview(compressed);
-      await analyzeFoodDataUrl(compressed);
+      const code = await detectBarcodeFromFile(file);
+      if (!code) {
+        setScanError(
+          "No barcode detected in that photo. Try getting closer with good lighting, or type the barcode digits below."
+        );
+        return;
+      }
+      setManualBarcode(code);
+      await lookupBarcode(code);
     } catch {
-      setPhotoError("Could not read that photo. Please try another image.");
+      setScanError(
+        "Could not read a barcode from that photo. Try Live Camera or typing the digits."
+      );
+    } finally {
+      setScanBusy(false);
     }
   };
 
-  const activePhotoGrams = Math.max(0, Number(photoGrams) || 0);
-  const photoScale = activePhotoGrams / 100;
-  const scaledPhotoNutrition = photoAnalysis
+  const handleOcrFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setScanBusy(true);
+    setOcrProgress(0);
+    setScanError(null);
+    setScannedResult(null);
+    setShowRawOcr(false);
+
+    try {
+      const parsed = await runOnDeviceLabelOcr(file, (pct) =>
+        setOcrProgress(pct)
+      );
+      if (parsed.matchedFieldsCount === 0) {
+        setScanError(
+          "Could not read nutrition numbers from that image. Make sure the Nutrition Facts table is well-lit, flat, and in focus."
+        );
+        return;
+      }
+      setScannedResult({
+        title: "Scanned Nutrition Label",
+        unitLabel: parsed.unitLabel,
+        defaultGrams: parsed.defaultGrams,
+        caloriesPer100g: parsed.caloriesPer100g,
+        proteinPer100g: parsed.proteinPer100g,
+        carbsPer100g: parsed.carbsPer100g,
+        sugarPer100g: parsed.sugarPer100g,
+        fatPer100g: parsed.fatPer100g,
+        fiberPer100g: parsed.fiberPer100g,
+        sodiumMgPer100g: parsed.sodiumMgPer100g,
+        sourceLabel: "On-Device Label OCR",
+        rawOcrText: parsed.rawText,
+      });
+      setScannedTitle("Scanned Food Item");
+      setScannedGrams(String(parsed.defaultGrams || 100));
+    } catch {
+      setScanError(
+        "On-device OCR failed on this photo. Please try a clearer image."
+      );
+    } finally {
+      setScanBusy(false);
+      setOcrProgress(null);
+    }
+  };
+
+  const activeScannedGrams = Math.max(0, Number(scannedGrams) || 0);
+  const scannedScale = activeScannedGrams / 100;
+  const scaledScannedNutrition = scannedResult
     ? {
-        calories: Math.round(photoAnalysis.caloriesPer100g * photoScale),
-        protein: Math.round(photoAnalysis.proteinPer100g * photoScale),
-        carbs: Math.round(photoAnalysis.carbsPer100g * photoScale),
-        sugar: Math.round(photoAnalysis.sugarPer100g * photoScale * 10) / 10,
-        fat: Math.round(photoAnalysis.fatPer100g * photoScale),
-        fiber: Math.round(photoAnalysis.fiberPer100g * photoScale * 10) / 10,
-        sodiumMg: Math.round(photoAnalysis.sodiumMgPer100g * photoScale),
+        calories: Math.round(scannedResult.caloriesPer100g * scannedScale),
+        protein: Math.round(scannedResult.proteinPer100g * scannedScale),
+        carbs: Math.round(scannedResult.carbsPer100g * scannedScale),
+        sugar: Math.round(scannedResult.sugarPer100g * scannedScale * 10) / 10,
+        fat: Math.round(scannedResult.fatPer100g * scannedScale),
+        fiber: Math.round(scannedResult.fiberPer100g * scannedScale * 10) / 10,
+        sodiumMg: Math.round(scannedResult.sodiumMgPer100g * scannedScale),
       }
     : null;
 
-  const logPhotoMeal = () => {
-    if (!photoAnalysis || !scaledPhotoNutrition) return;
-    const g = Math.max(1, Math.round(activePhotoGrams || photoAnalysis.estimatedGrams));
+  const logScannedItem = () => {
+    if (!scannedResult || !scaledScannedNutrition) return;
+    const g = Math.max(
+      1,
+      Math.round(activeScannedGrams || scannedResult.defaultGrams)
+    );
+    const labelName = scannedTitle.trim() || scannedResult.title;
     onAddFood({
       id: generateId(),
-      name: `${photoAnalysis.title} (${g}${photoAnalysis.unitLabel})`,
+      name: `${labelName} (${g}${scannedResult.unitLabel})`,
       meal,
-      calories: scaledPhotoNutrition.calories,
-      protein: scaledPhotoNutrition.protein,
-      carbs: scaledPhotoNutrition.carbs,
-      fat: scaledPhotoNutrition.fat,
-      sugar: scaledPhotoNutrition.sugar,
-      fiber: scaledPhotoNutrition.fiber,
-      sodiumMg: scaledPhotoNutrition.sodiumMg,
+      calories: scaledScannedNutrition.calories,
+      protein: scaledScannedNutrition.protein,
+      carbs: scaledScannedNutrition.carbs,
+      fat: scaledScannedNutrition.fat,
+      sugar: scaledScannedNutrition.sugar,
+      fiber: scaledScannedNutrition.fiber,
+      sodiumMg: scaledScannedNutrition.sodiumMg,
       grams: g,
       timestamp: formatTimeNow(),
     });
-    setPhotoPreview(null);
-    setPhotoAnalysis(null);
-    setPhotoHint("");
+    setScannedResult(null);
+    setManualBarcode("");
   };
 
   const handleManualSubmit = (e: React.FormEvent) => {
@@ -536,11 +689,8 @@ export default function CalorieTracker({
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Camera className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-                <span className="truncate">Photo</span>
-                <span className="hidden rounded bg-cyan-500/20 px-1 py-0.5 text-[9px] font-bold uppercase text-cyan-300 sm:inline">
-                  Soon
-                </span>
+                <ScanBarcode className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                <span className="truncate">Scan</span>
               </button>
               <button
                 type="button"
@@ -722,44 +872,331 @@ export default function CalorieTracker({
             </div>
           )}
 
-          {/* TAB 2: PHOTO FOOD & LABEL SCANNER (COMING SOON) */}
+          {/* TAB 2: FREE BARCODE SCANNER + ON-DEVICE LABEL OCR */}
           {logTab === "photo" && (
-            <div className="space-y-3.5 rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.05] p-5 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
-                <Camera className="h-6 w-6" />
+            <div className="space-y-3">
+              {/* Sub-mode switcher: Barcode vs Label OCR */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-black/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanSubMode("barcode");
+                    setScanError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                    scanSubMode === "barcode"
+                      ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/40"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <ScanBarcode className="h-3.5 w-3.5" />
+                  Barcode Scanner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanSubMode("ocr");
+                    setScanError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                    scanSubMode === "ocr"
+                      ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Label OCR (Free)
+                </button>
               </div>
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                  <Sparkles className="h-3 w-3" />
-                  Coming Soon
-                </span>
-                <h4 className="text-sm font-bold text-white">
-                  Photo Food &amp; Label Scanner
-                </h4>
-                <p className="mx-auto max-w-sm text-xs leading-relaxed text-zinc-400">
-                  Snap or upload cooked meals, fast food, or packaged snacks &amp;
-                  drinks to get instant calories, sugar, macros, and live grams
-                  recalculation.
+
+              {scanSubMode === "barcode" ? (
+                <div className="space-y-2.5">
+                  <input
+                    ref={barcodePhotoRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleBarcodePhotoSelected}
+                    className="hidden"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={scanBusy}
+                      onClick={() =>
+                        cameraActive
+                          ? void stopLiveCamera()
+                          : void startLiveBarcodeCamera()
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+                        cameraActive
+                          ? "border border-rose-500/40 bg-rose-500/20 text-rose-200"
+                          : "bg-gradient-to-r from-cyan-400 to-teal-400 text-zinc-950 shadow-md shadow-cyan-500/20 hover:brightness-105"
+                      }`}
+                    >
+                      {cameraActive ? (
+                        <>
+                          <X className="h-4 w-4" />
+                          Stop Camera
+                        </>
+                      ) : (
+                        <>
+                          <Camera className="h-4 w-4" />
+                          Live Camera
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={scanBusy}
+                      onClick={() => barcodePhotoRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-60"
+                    >
+                      <Upload className="h-4 w-4 text-cyan-400" />
+                      Barcode Photo
+                    </button>
+                  </div>
+
+                  {cameraActive && (
+                    <div className="overflow-hidden rounded-2xl border border-cyan-500/30 bg-black">
+                      <div
+                        id="ironpulse-barcode-reader"
+                        className="w-full"
+                      />
+                      <p className="py-1.5 text-center text-[11px] text-cyan-300">
+                        Point your camera at the product barcode...
+                      </p>
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void lookupBarcode(manualBarcode);
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={manualBarcode}
+                      onChange={(e) => setManualBarcode(e.target.value)}
+                      placeholder="Or type barcode digits (e.g. 5449000000996)"
+                      className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-xs text-white outline-none transition focus:border-cyan-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={scanBusy}
+                      className="shrink-0 rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+                    >
+                      Lookup
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <input
+                    ref={ocrCameraRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleOcrFileSelected}
+                    className="hidden"
+                  />
+                  <input
+                    ref={ocrGalleryRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleOcrFileSelected}
+                    className="hidden"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={scanBusy}
+                      onClick={() => ocrCameraRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 disabled:opacity-60"
+                    >
+                      <Camera className="h-4 w-4" />
+                      Take Label Photo
+                    </button>
+                    <button
+                      type="button"
+                      disabled={scanBusy}
+                      onClick={() => ocrGalleryRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-60"
+                    >
+                      <Upload className="h-4 w-4 text-emerald-400" />
+                      Upload Label
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {scanBusy && (
+                <div className="space-y-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 p-4 text-center text-xs font-semibold text-cyan-200">
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+                    <span>
+                      {ocrProgress !== null
+                        ? `Reading nutrition label on-device... ${ocrProgress}%`
+                        : "Looking up product nutrition..."}
+                    </span>
+                  </div>
+                  {ocrProgress !== null && (
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/40">
+                      <div
+                        className="h-full rounded-full bg-emerald-400 transition-all"
+                        style={{ width: `${ocrProgress}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {scanError && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>{scanError}</span>
+                </div>
+              )}
+
+              {scannedResult && scaledScannedNutrition && (
+                <div className="space-y-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-cyan-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
+                      {scannedResult.sourceLabel}
+                    </span>
+                    {scannedResult.rawOcrText && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRawOcr((v) => !v)}
+                        className="text-[11px] font-medium text-zinc-400 underline hover:text-white"
+                      >
+                        {showRawOcr ? "Hide OCR Text" : "View OCR Text"}
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={scannedTitle}
+                    onChange={(e) => setScannedTitle(e.target.value)}
+                    placeholder="Food / product name"
+                    className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm font-bold text-white outline-none focus:border-cyan-400"
+                  />
+
+                  {showRawOcr && scannedResult.rawOcrText && (
+                    <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-black/50 p-2.5 text-[10px] text-zinc-400">
+                      {scannedResult.rawOcrText}
+                    </pre>
+                  )}
+
+                  {/* Live Grams / ml Input */}
+                  <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-semibold text-zinc-300">
+                        Exact Weight ({scannedResult.unitLabel}):
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          value={scannedGrams}
+                          onChange={(e) => setScannedGrams(e.target.value)}
+                          className="w-24 rounded-lg border border-cyan-500/40 bg-zinc-950 px-2.5 py-1 text-right text-sm font-bold text-white outline-none focus:border-cyan-400 tabular-nums"
+                        />
+                        <span className="text-xs font-semibold text-zinc-400">
+                          {scannedResult.unitLabel}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {[100, 150, 200, 300, 500].map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => setScannedGrams(String(g))}
+                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold tabular-nums transition ${
+                            Number(scannedGrams) === g
+                              ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50"
+                              : "bg-white/[0.05] text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {g}
+                          {scannedResult.unitLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live Scaled Nutrition Grid */}
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Calories</p>
+                      <p className="text-sm font-extrabold text-orange-300 tabular-nums">
+                        {scaledScannedNutrition.calories}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Protein</p>
+                      <p className="text-sm font-extrabold text-emerald-300 tabular-nums">
+                        {scaledScannedNutrition.protein}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Carbs</p>
+                      <p className="text-sm font-extrabold text-amber-300 tabular-nums">
+                        {scaledScannedNutrition.carbs}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Sugar</p>
+                      <p className="text-sm font-extrabold text-pink-300 tabular-nums">
+                        {scaledScannedNutrition.sugar}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Fat</p>
+                      <p className="text-sm font-extrabold text-rose-300 tabular-nums">
+                        {scaledScannedNutrition.fat}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Fiber</p>
+                      <p className="text-sm font-extrabold text-teal-300 tabular-nums">
+                        {scaledScannedNutrition.fiber}g
+                      </p>
+                    </div>
+                    <div className="col-span-3 rounded-xl bg-black/40 p-2 text-center sm:col-span-2">
+                      <p className="text-[10px] text-zinc-400">Sodium</p>
+                      <p className="text-sm font-extrabold text-sky-300 tabular-nums">
+                        {scaledScannedNutrition.sodiumMg} mg
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={logScannedItem}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition hover:brightness-105"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add to {meal} ({scaledScannedNutrition.calories} kcal)
+                  </button>
+                </div>
+              )}
+
+              {!scannedResult && !scanBusy && !cameraActive && (
+                <p className="rounded-2xl border border-dashed border-white/[0.08] bg-black/20 px-3 py-5 text-center text-xs text-zinc-500">
+                  {scanSubMode === "barcode"
+                    ? "100% free barcode lookup via Open Food Facts (Coke, chips, protein bars, snacks) + live grams/ml calculator."
+                    : "100% free on-device OCR (runs privately in your browser) — snap any Nutrition Facts label to extract calories, sugar & macros."}
                 </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setLogTab("search")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/15 px-3.5 py-2 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  Use Food Search
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLogTab("ai")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/15 px-3.5 py-2 text-xs font-semibold text-violet-200 transition hover:bg-violet-500/25"
-                >
-                  <Wand2 className="h-3.5 w-3.5" />
-                  Use AI Text Estimator
-                </button>
-              </div>
+              )}
             </div>
           )}
 
