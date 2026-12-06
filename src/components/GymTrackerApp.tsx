@@ -33,6 +33,7 @@ import { convertTrackerWeights } from "@/lib/units";
 import type { AgentAction } from "@/lib/agent-types";
 import { WORKOUT_TEMPLATES } from "@/lib/presets";
 import { buildWaterPlan, formatSlotTime, slotMinutes } from "@/lib/water-plan";
+import { DateJumpModal } from "./DateJumpModal";
 import PulseAgent from "./PulseAgent";
 import {
   computeActiveStreak,
@@ -157,6 +158,7 @@ export default function GymTrackerApp() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
+  const [dateJumpOpen, setDateJumpOpen] = useState(false);
   const [state, setState] = useState<TrackerState>(() => createEmptyState());
 
   // Cloud Auth & Sync State
@@ -777,10 +779,16 @@ export default function GymTrackerApp() {
                   <ChevronLeft className="h-4 w-4" />
                 </button>
 
-                <div className="flex items-center gap-2 px-3 py-1 text-xs font-semibold text-white sm:text-sm">
+                <button
+                  type="button"
+                  onClick={() => setDateJumpOpen(true)}
+                  aria-label="Open calendar to jump to any date"
+                  title="Jump to any date"
+                  className="flex items-center gap-2 rounded-lg px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/[0.07] sm:text-sm"
+                >
                   <Calendar className="h-3.5 w-3.5 text-emerald-400" />
                   <span>{formatDisplayDate(selectedDate)}</span>
-                </div>
+                </button>
 
                 <button
                   type="button"
@@ -1037,6 +1045,14 @@ export default function GymTrackerApp() {
         goals={state.goals}
         hasWaterPlan={Boolean(state.waterPlan?.slots?.length)}
         onExecuteActions={handleExecuteAgentActions}
+      />
+
+      <DateJumpModal
+        isOpen={dateJumpOpen}
+        selectedDate={selectedDate}
+        days={state.days}
+        onSelectDate={(dateKey) => setSelectedDate(dateKey)}
+        onClose={() => setDateJumpOpen(false)}
       />
     </div>
   );

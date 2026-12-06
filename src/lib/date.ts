@@ -25,11 +25,14 @@ export function formatDisplayDate(dateKey: string): string {
   const yesterday = shiftDateKey(today, -1);
   const tomorrow = shiftDateKey(today, 1);
   const d = parseDateKey(dateKey);
+  const currentYear = new Date().getFullYear();
+  const includeYear = d.getFullYear() !== currentYear;
 
   const formatted = d.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
   });
 
   if (dateKey === today) return `Today, ${formatted}`;
