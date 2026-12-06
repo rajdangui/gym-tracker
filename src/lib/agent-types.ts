@@ -1,4 +1,10 @@
-import type { LengthUnit, MealCategory, NavTab, WeightUnit } from "@/types/tracker";
+import type {
+  LengthUnit,
+  MealCategory,
+  NavTab,
+  SupplementTiming,
+  WeightUnit,
+} from "@/types/tracker";
 import { buildWaterPlan, formatSlotTime } from "./water-plan";
 
 export interface GoalPatch {
@@ -48,6 +54,12 @@ export type AgentAction =
       title?: string;
       exercises?: Array<{ name: string; muscleGroup?: string }>;
     }
+  | {
+      type: "add_supplement";
+      name: string;
+      dosage: string;
+      timing: SupplementTiming;
+    }
   | { type: "navigate"; tab: NavTab };
 
 const TABS: NavTab[] = [
@@ -55,9 +67,17 @@ const TABS: NavTab[] = [
   "workout",
   "calories",
   "water",
+  "supplements",
   "progress",
   "profile",
   "settings",
+];
+const SUPP_TIMINGS: SupplementTiming[] = [
+  "Morning",
+  "Pre-Workout",
+  "Post-Workout",
+  "With Meal",
+  "Before Bed",
 ];
 const MEALS: MealCategory[] = ["Breakfast", "Lunch", "Dinner", "Snacks"];
 const MUSCLES = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"];
@@ -190,6 +210,18 @@ export function sanitizeToolCall(
       if (!templateId && !(exercises && exercises.length) && !title) return null;
       return { type: "start_workout", templateId, title, exercises };
     }
+    case "add_supplement": {
+      const name = typeof a.name === "string" ? a.name.trim() : "";
+      if (!name) return null;
+      const dosage =
+        typeof a.dosage === "string" && a.dosage.trim()
+          ? a.dosage.trim().slice(0, 40)
+          : "1 serving";
+      const timing = SUPP_TIMINGS.includes(a.timing as SupplementTiming)
+        ? (a.timing as SupplementTiming)
+        : "Morning";
+      return { type: "add_supplement", name: name.slice(0, 60), dosage, timing };
+    }
     case "navigate":
       return TABS.includes(a.tab as NavTab)
         ? { type: "navigate", tab: a.tab as NavTab }
@@ -250,6 +282,8 @@ export function describeAction(a: AgentAction): string {
         : `Start workout${a.title ? `: ${a.title}` : ""}${
             a.exercises?.length ? ` (${a.exercises.length} exercises)` : ""
           }`;
+    case "add_supplement":
+      return `Add supplement: ${a.name} (${a.dosage}, ${a.timing})`;
     case "navigate":
       return `Open ${a.tab}`;
   }
@@ -406,6 +440,25 @@ export const AGENT_TOOLS = [
   {
     type: "function",
     function: {
+      name: "add_supplement",
+      description: "Add a supplement to the user's daily stack.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          dosage: { type: "string" },
+          timing: {
+            type: "string",
+            enum: ["Morning", "Pre-Workout", "Post-Workout", "With Meal", "Before Bed"],
+          },
+        },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "navigate",
       description: "Open a section of the app.",
       parameters: {
@@ -413,7 +466,7 @@ export const AGENT_TOOLS = [
         properties: {
           tab: {
             type: "string",
-            enum: ["overview", "workout", "calories", "water", "progress", "profile", "settings"],
+            enum: ["overview", "workout", "calories", "water", "supplements", "progress", "profile", "settings"],
           },
         },
         required: ["tab"],

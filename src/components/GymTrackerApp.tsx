@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Flame,
   LayoutDashboard,
+  Pill,
   Settings,
   Sparkles,
   TrendingUp,
@@ -21,6 +22,7 @@ import type {
   LengthUnit,
   MuscleGroup,
   NavTab,
+  SupplementItem,
   TrackerState,
   UserGoals,
   UserProfile,
@@ -66,6 +68,7 @@ import PwaInstallButton from "./PwaInstallButton";
 import ProfileCalculators from "./ProfileCalculators";
 import WeightUnitToggle from "./WeightUnitToggle";
 import AppSettings from "./AppSettings";
+import SupplementTracker from "./SupplementTracker";
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -108,6 +111,14 @@ const NAV_ITEMS: Array<{
     dotColor: "bg-cyan-400",
   },
   {
+    id: "supplements",
+    label: "Supps",
+    icon: Pill,
+    accent: "text-teal-400",
+    activeBg: "bg-teal-500/12 text-white ring-1 ring-teal-500/25",
+    dotColor: "bg-teal-400",
+  },
+  {
     id: "progress",
     label: "Progress",
     icon: TrendingUp,
@@ -138,6 +149,7 @@ const MOBILE_DOCK_TABS: NavTab[] = [
   "workout",
   "calories",
   "water",
+  "supplements",
   "progress",
 ];
 
@@ -407,6 +419,33 @@ export default function GymTrackerApp() {
     );
   };
 
+  const handleAddSupplement = (item: SupplementItem) => {
+    setState((prev) => ({
+      ...prev,
+      supplements: [...(prev.supplements ?? []), item],
+    }));
+  };
+
+  const handleDeleteSupplement = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      supplements: (prev.supplements ?? []).filter((s) => s.id !== id),
+    }));
+  };
+
+  const handleToggleSupplementTaken = (id: string) => {
+    updateCurrentDay((day) => {
+      const current = day.takenSupplements ?? [];
+      const exists = current.includes(id);
+      return {
+        ...day,
+        takenSupplements: exists
+          ? current.filter((x) => x !== id)
+          : [...current, id],
+      };
+    });
+  };
+
   const handleClearWaterPlan = () => {
     setState((prev) => ({ ...prev, waterPlan: null }));
   };
@@ -514,6 +553,14 @@ export default function GymTrackerApp() {
           });
           break;
         }
+        case "add_supplement":
+          handleAddSupplement({
+            id: generateId(),
+            name: action.name,
+            dosage: action.dosage,
+            timing: action.timing,
+          });
+          break;
         case "navigate":
           setActiveTab(action.tab);
           break;
@@ -885,6 +932,16 @@ export default function GymTrackerApp() {
             />
           )}
 
+          {activeTab === "supplements" && (
+            <SupplementTracker
+              supplements={state.supplements ?? []}
+              takenIds={currentDay.takenSupplements ?? []}
+              onAddSupplement={handleAddSupplement}
+              onDeleteSupplement={handleDeleteSupplement}
+              onToggleTaken={handleToggleSupplementTaken}
+            />
+          )}
+
           {activeTab === "progress" && (
             <ProgressSettings
               state={state}
@@ -936,8 +993,8 @@ export default function GymTrackerApp() {
       </div>
 
       {/* Floating Glass Mobile Bottom Dock */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 px-3 lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 px-2 lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5 rounded-2xl border border-white/10 bg-[#0d0d12]/90 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
           {NAV_ITEMS.filter((item) => MOBILE_DOCK_TABS.includes(item.id)).map(
             (item) => {
               const Icon = item.icon;

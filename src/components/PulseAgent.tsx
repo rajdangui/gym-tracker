@@ -45,6 +45,10 @@ const TAB_PROMPTS: Record<NavTab, string[]> = {
     "Hey!! Wanna talk about this with me?",
     "Tell me how much water you drink daily & I'll fill your slots!",
   ],
+  supplements: [
+    "Hey!! Wanna talk about this with me?",
+    "Want help building your creatine, protein & vitamin stack?",
+  ],
   workout: [
     "Hey!! Wanna talk about this with me?",
     "Say 'Start push day' and I'll set up your session!",
@@ -77,6 +81,11 @@ const QUICK_SUGGESTIONS: Record<NavTab, string[]> = {
     "I drink 3L water every day, remind me on proper times",
     "Log 500ml water",
     "Set my water goal to 3.5L",
+  ],
+  supplements: [
+    "Add 5g Creatine Monohydrate post-workout",
+    "What supplements help muscle recovery?",
+    "Open overview",
   ],
   workout: [
     "Start a push day workout",

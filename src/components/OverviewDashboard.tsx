@@ -10,6 +10,7 @@ import {
   Footprints,
   HeartPulse,
   Moon,
+  Pill,
   Plus,
   Target,
   Trophy,
@@ -249,7 +250,7 @@ export default function OverviewDashboard({
       {/* Top Hero Metric Bento Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Calories Card */}
-        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-4 sm:p-6">
+        <div className="glass-card glass-card-hover card-interactive animate-stagger-1 relative overflow-hidden rounded-3xl p-4 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-orange-500/[0.08] to-transparent"
@@ -348,7 +349,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Water Intake Card */}
-        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-4 sm:p-6">
+        <div className="glass-card glass-card-hover card-interactive animate-stagger-2 relative overflow-hidden rounded-3xl p-4 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-cyan-500/[0.08] to-transparent"
@@ -424,7 +425,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Gym Workout Card */}
-        <div className="glass-card glass-card-hover relative overflow-hidden rounded-3xl p-4 sm:p-6">
+        <div className="glass-card glass-card-hover card-interactive animate-stagger-3 relative overflow-hidden rounded-3xl p-4 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-emerald-500/[0.08] to-transparent"
@@ -499,8 +500,8 @@ export default function OverviewDashboard({
         </div>
       </div>
 
-      {/* Daily Activity & Recovery Metrics Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Daily Activity, Recovery & Supplements Strip */}
+      <div className="animate-stagger-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <button
           type="button"
           onClick={() => onNavigate("progress")}
@@ -591,6 +592,30 @@ export default function OverviewDashboard({
             <Flame className="h-4 w-4" />
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("supplements")}
+          className="glass-card glass-card-hover card-interactive col-span-2 flex items-center justify-between rounded-2xl p-4 text-left lg:col-span-1"
+        >
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              Supplements
+            </p>
+            <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+              {(state.supplements?.length ?? 0) > 0
+                ? `${
+                    (state.supplements ?? []).filter((s) =>
+                      (dayLog.takenSupplements ?? []).includes(s.id)
+                    ).length
+                  } / ${state.supplements?.length ?? 0}`
+                : "—"}
+            </p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/15 text-teal-400">
+            <Pill className="h-4 w-4" />
+          </span>
+        </button>
       </div>
 
       {/* Bottom 2-Column Analytics */}

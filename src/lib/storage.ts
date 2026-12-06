@@ -39,6 +39,7 @@ export function createEmptyDay(date: string): DayLog {
     steps: null,
     sleepHours: null,
     restingHr: null,
+    takenSupplements: [],
   };
 }
 
@@ -48,6 +49,7 @@ export function createEmptyState(): TrackerState {
     days: {},
     waterPlan: null,
     profile: { ...EMPTY_PROFILE },
+    supplements: [],
   };
 }
 
@@ -66,6 +68,7 @@ export function loadTrackerState(): TrackerState {
       days: parsed.days ?? {},
       waterPlan: parsed.waterPlan ?? null,
       profile: { ...EMPTY_PROFILE, ...(parsed.profile ?? {}) },
+      supplements: Array.isArray(parsed.supplements) ? parsed.supplements : [],
     };
   } catch {
     return createEmptyState();
@@ -103,7 +106,8 @@ export function hasAnyLoggedActivity(days: Record<string, DayLog>): boolean {
       (typeof day.bodyWeight === "number" && day.bodyWeight > 0) ||
       (typeof day.steps === "number" && day.steps > 0) ||
       (typeof day.sleepHours === "number" && day.sleepHours > 0) ||
-      (typeof day.restingHr === "number" && day.restingHr > 0)
+      (typeof day.restingHr === "number" && day.restingHr > 0) ||
+      (Array.isArray(day.takenSupplements) && day.takenSupplements.length > 0)
   );
 }
 
@@ -124,7 +128,8 @@ export function hasAnyTrackerData(state: TrackerState): boolean {
     hasAnyGoalsSet(state.goals) ||
     hasAnyLoggedActivity(state.days) ||
     Boolean(state.waterPlan) ||
-    hasAnyProfileSet(state.profile)
+    hasAnyProfileSet(state.profile) ||
+    Boolean(state.supplements && state.supplements.length > 0)
   );
 }
 

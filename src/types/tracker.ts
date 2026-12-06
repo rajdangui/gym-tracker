@@ -17,9 +17,25 @@ export type NavTab =
   | "workout"
   | "calories"
   | "water"
+  | "supplements"
   | "progress"
   | "profile"
   | "settings";
+
+export type SupplementTiming =
+  | "Morning"
+  | "Pre-Workout"
+  | "Post-Workout"
+  | "With Meal"
+  | "Before Bed";
+
+export interface SupplementItem {
+  id: string;
+  name: string;
+  dosage: string;
+  timing: SupplementTiming;
+  notes?: string;
+}
 
 export type BiologicalSex = "male" | "female";
 
@@ -103,6 +119,7 @@ export interface DayLog {
   steps?: number | null;
   sleepHours?: number | null;
   restingHr?: number | null;
+  takenSupplements?: string[];
 }
 
 export interface UserGoals {
@@ -123,6 +140,7 @@ export interface TrackerState {
   days: Record<string, DayLog>;
   waterPlan?: WaterPlan | null;
   profile?: UserProfile;
+  supplements?: SupplementItem[];
 }
 
 export interface WorkoutTemplate {

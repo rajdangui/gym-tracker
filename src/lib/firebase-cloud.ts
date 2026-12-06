@@ -340,6 +340,7 @@ export async function pullCloudState(
       days: parsed.days ?? {},
       waterPlan: parsed.waterPlan ?? null,
       profile: { ...EMPTY_PROFILE, ...(parsed.profile ?? {}) },
+      supplements: Array.isArray(parsed.supplements) ? parsed.supplements : [],
     },
     updatedAtMs,
     session: valid,
@@ -410,6 +411,12 @@ export function mergeCloudAndLocalStates(
       steps: cloudDay.steps ?? localDay.steps,
       sleepHours: cloudDay.sleepHours ?? localDay.sleepHours,
       restingHr: cloudDay.restingHr ?? localDay.restingHr,
+      takenSupplements: Array.from(
+        new Set([
+          ...(localDay.takenSupplements ?? []),
+          ...(cloudDay.takenSupplements ?? []),
+        ])
+      ),
     };
   }
 
@@ -431,5 +438,9 @@ export function mergeCloudAndLocalStates(
       ...(local.profile ?? {}),
       ...(cloud.profile ?? {}),
     },
+    supplements:
+      cloud.supplements && cloud.supplements.length > 0
+        ? cloud.supplements
+        : local.supplements ?? [],
   };
 }
