@@ -538,6 +538,9 @@ export default function CalorieTracker({
               >
                 <Camera className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
                 <span className="truncate">Photo</span>
+                <span className="hidden rounded bg-cyan-500/20 px-1 py-0.5 text-[9px] font-bold uppercase text-cyan-300 sm:inline">
+                  Soon
+                </span>
               </button>
               <button
                 type="button"
@@ -719,247 +722,44 @@ export default function CalorieTracker({
             </div>
           )}
 
-          {/* TAB 2: PHOTO FOOD & LABEL SCANNER */}
+          {/* TAB 2: PHOTO FOOD & LABEL SCANNER (COMING SOON) */}
           {logTab === "photo" && (
-            <div className="space-y-3">
-              {/* Hidden Camera & Gallery File Inputs */}
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handlePhotoFileSelected}
-                className="hidden"
-              />
-              <input
-                ref={galleryInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoFileSelected}
-                className="hidden"
-              />
-
-              <input
-                type="text"
-                value={photoHint}
-                onChange={(e) => setPhotoHint(e.target.value)}
-                placeholder="Optional note (e.g. 'cooked white rice', 'cheese burger', 'coke can')..."
-                className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-xs text-white outline-none transition focus:border-cyan-500"
-              />
-
-              <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-3.5 rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.05] p-5 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
+                <Camera className="h-6 w-6" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                  <Sparkles className="h-3 w-3" />
+                  Coming Soon
+                </span>
+                <h4 className="text-sm font-bold text-white">
+                  Photo Food &amp; Label Scanner
+                </h4>
+                <p className="mx-auto max-w-sm text-xs leading-relaxed text-zinc-400">
+                  Snap or upload cooked meals, fast food, or packaged snacks &amp;
+                  drinks to get instant calories, sugar, macros, and live grams
+                  recalculation.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
-                  disabled={photoScanning}
-                  onClick={() => cameraInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 px-3 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition hover:brightness-105 disabled:opacity-60"
+                  onClick={() => setLogTab("search")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/15 px-3.5 py-2 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
                 >
-                  <Camera className="h-4 w-4" />
-                  Take Photo
+                  <Search className="h-3.5 w-3.5" />
+                  Use Food Search
                 </button>
                 <button
                   type="button"
-                  disabled={photoScanning}
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-60"
+                  onClick={() => setLogTab("ai")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/15 px-3.5 py-2 text-xs font-semibold text-violet-200 transition hover:bg-violet-500/25"
                 >
-                  <Upload className="h-4 w-4 text-cyan-400" />
-                  Upload Gallery
+                  <Wand2 className="h-3.5 w-3.5" />
+                  Use AI Text Estimator
                 </button>
               </div>
-
-              {photoPreview && (
-                <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-black/40">
-                  <img
-                    src={photoPreview}
-                    alt="Scanned food preview"
-                    className="max-h-48 w-full object-cover"
-                  />
-                  <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2">
-                    <button
-                      type="button"
-                      disabled={photoScanning}
-                      onClick={() => analyzeFoodDataUrl(photoPreview)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:bg-cyan-500/25 disabled:opacity-50"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Re-analyze
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhotoPreview(null);
-                        setPhotoAnalysis(null);
-                        setPhotoError(null);
-                      }}
-                      className="text-[11px] font-medium text-zinc-400 hover:text-white"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {photoScanning && (
-                <div className="flex items-center justify-center gap-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 py-5 text-xs font-semibold text-cyan-200">
-                  <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
-                  Scanning food, macros, sugar &amp; nutrition details...
-                </div>
-              )}
-
-              {photoError && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span>{photoError}</span>
-                </div>
-              )}
-
-              {photoAnalysis && scaledPhotoNutrition && (
-                <div className="space-y-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h4 className="text-sm font-bold text-white">
-                          {photoAnalysis.title}
-                        </h4>
-                        <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-cyan-300">
-                          {photoAnalysis.category}
-                        </span>
-                      </div>
-                      {photoAnalysis.notes && (
-                        <p className="mt-1 text-[11px] text-zinc-400">
-                          {photoAnalysis.notes}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Interactive Grams / ml Input */}
-                  <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="text-xs font-semibold text-zinc-300">
-                        Exact Weight ({photoAnalysis.unitLabel}):
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min={1}
-                          value={photoGrams}
-                          onChange={(e) => setPhotoGrams(e.target.value)}
-                          className="w-24 rounded-lg border border-cyan-500/40 bg-zinc-950 px-2.5 py-1 text-right text-sm font-bold text-white outline-none focus:border-cyan-400 tabular-nums"
-                        />
-                        <span className="text-xs font-semibold text-zinc-400">
-                          {photoAnalysis.unitLabel}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {[100, 150, 200, 300, 500].map((g) => (
-                        <button
-                          key={g}
-                          type="button"
-                          onClick={() => setPhotoGrams(String(g))}
-                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold tabular-nums transition ${
-                            Number(photoGrams) === g
-                              ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50"
-                              : "bg-white/[0.05] text-zinc-400 hover:text-white"
-                          }`}
-                        >
-                          {g}
-                          {photoAnalysis.unitLabel}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Live Scaled Nutrition Grid */}
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    <div className="rounded-xl bg-black/40 p-2 text-center">
-                      <p className="text-[10px] text-zinc-400">Calories</p>
-                      <p className="text-sm font-extrabold text-orange-300 tabular-nums">
-                        {scaledPhotoNutrition.calories}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-black/40 p-2 text-center">
-                      <p className="text-[10px] text-zinc-400">Protein</p>
-                      <p className="text-sm font-extrabold text-emerald-300 tabular-nums">
-                        {scaledPhotoNutrition.protein}g
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-black/40 p-2 text-center">
-                      <p className="text-[10px] text-zinc-400">Carbs</p>
-                      <p className="text-sm font-extrabold text-amber-300 tabular-nums">
-                        {scaledPhotoNutrition.carbs}g
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-black/40 p-2 text-center">
-                      <p className="text-[10px] text-zinc-400">Sugar</p>
-                      <p className="text-sm font-extrabold text-pink-300 tabular-nums">
-                        {scaledPhotoNutrition.sugar}g
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-black/40 p-2 text-center">
-                      <p className="text-[10px] text-zinc-400">Fat</p>
-                      <p className="text-sm font-extrabold text-rose-300 tabular-nums">
-                        {scaledPhotoNutrition.fat}g
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-black/40 p-2 text-center">
-                      <p className="text-[10px] text-zinc-400">Fiber</p>
-                      <p className="text-sm font-extrabold text-teal-300 tabular-nums">
-                        {scaledPhotoNutrition.fiber}g
-                      </p>
-                    </div>
-                    <div className="col-span-3 rounded-xl bg-black/40 p-2 text-center sm:col-span-2">
-                      <p className="text-[10px] text-zinc-400">Sodium</p>
-                      <p className="text-sm font-extrabold text-sky-300 tabular-nums">
-                        {scaledPhotoNutrition.sodiumMg} mg
-                      </p>
-                    </div>
-                  </div>
-
-                  {photoAnalysis.items.length > 1 && (
-                    <div className="space-y-1 border-t border-white/[0.08] pt-2 text-[11px] text-zinc-400">
-                      <p className="font-semibold text-zinc-300">
-                        Detected items (per 100{photoAnalysis.unitLabel} baseline):
-                      </p>
-                      {photoAnalysis.items.map((it, i) => (
-                        <div key={i} className="flex justify-between gap-2">
-                          <span className="truncate">{it.name}</span>
-                          <span className="shrink-0 tabular-nums text-zinc-300">
-                            {Math.round(it.caloriesPer100g)} kcal / 100
-                            {photoAnalysis.unitLabel}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={logPhotoMeal}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition hover:brightness-105"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add to {meal} ({scaledPhotoNutrition.calories} kcal)
-                  </button>
-                </div>
-              )}
-
-              {!photoPreview && !photoScanning && !photoAnalysis && (
-                <div className="space-y-1.5 rounded-2xl border border-dashed border-white/[0.08] bg-black/20 px-3 py-5 text-center text-xs text-zinc-500">
-                  <p>
-                    Snap or upload cooked food, fast food (burger, fries), or
-                    packaged items (Coke, chips) — then adjust exact grams to
-                    recalculate calories, sugar &amp; macros.
-                  </p>
-                  <p className="text-[11px] text-zinc-600">
-                    Privacy: photos are compressed &amp; EXIF GPS metadata is
-                    stripped before scanning, and never saved to cloud storage.
-                  </p>
-                </div>
-              )}
             </div>
           )}
 
