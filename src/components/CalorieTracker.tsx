@@ -1,19 +1,23 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  Camera,
   Flame,
   Loader2,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Target,
   Trash2,
+  Upload,
   Utensils,
   Wand2,
 } from "lucide-react";
 import type { FoodEntry, MealCategory, UserGoals } from "@/types/tracker";
+import type { PhotoFoodAnalysis } from "@/app/api/analyze-food-photo/route";
 import { FOOD_PRESETS } from "@/lib/presets";
 import {
   type FoodLookupItem,
@@ -37,7 +41,43 @@ const MEAL_CATEGORIES: MealCategory[] = [
   "Snacks",
 ];
 
-type LogTab = "search" | "ai" | "manual";
+type LogTab = "search" | "photo" | "ai" | "manual";
+
+async function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const maxDim = 1024;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function CalorieTracker({
   foodEntries,
@@ -70,6 +110,17 @@ export default function CalorieTracker({
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
+
+  // Photo Scan state
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoHint, setPhotoHint] = useState("");
+  const [photoScanning, setPhotoScanning] = useState(false);
+  const [photoAnalysis, setPhotoAnalysis] =
+    useState<PhotoFoodAnalysis | null>(null);
+  const [photoGrams, setPhotoGrams] = useState("100");
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const hasEntries = foodEntries.length > 0;
   const totalCalories = foodEntries.reduce((s, f) => s + f.calories, 0);
@@ -204,6 +255,90 @@ export default function CalorieTracker({
     });
     setAiPrompt("");
     setEstimateResult(null);
+  };
+
+  const analyzeFoodDataUrl = async (dataUrl: string, hintText?: string) => {
+    setPhotoScanning(true);
+    setPhotoError(null);
+    setPhotoAnalysis(null);
+    try {
+      const res = await fetch("/api/analyze-food-photo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageDataUrl: dataUrl,
+          hint: (hintText ?? photoHint).trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.status === 429 || !res.ok || !data?.analysis) {
+        setPhotoError(
+          data?.error ||
+            "Could not analyze this photo right now. Please try again."
+        );
+      } else {
+        const analysis = data.analysis as PhotoFoodAnalysis;
+        setPhotoAnalysis(analysis);
+        setPhotoGrams(String(analysis.estimatedGrams || 100));
+      }
+    } catch {
+      setPhotoError("Network error while scanning photo. Please try again.");
+    } finally {
+      setPhotoScanning(false);
+    }
+  };
+
+  const handlePhotoFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setPhotoError(null);
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setPhotoPreview(compressed);
+      await analyzeFoodDataUrl(compressed);
+    } catch {
+      setPhotoError("Could not read that photo. Please try another image.");
+    }
+  };
+
+  const activePhotoGrams = Math.max(0, Number(photoGrams) || 0);
+  const photoScale = activePhotoGrams / 100;
+  const scaledPhotoNutrition = photoAnalysis
+    ? {
+        calories: Math.round(photoAnalysis.caloriesPer100g * photoScale),
+        protein: Math.round(photoAnalysis.proteinPer100g * photoScale),
+        carbs: Math.round(photoAnalysis.carbsPer100g * photoScale),
+        sugar: Math.round(photoAnalysis.sugarPer100g * photoScale * 10) / 10,
+        fat: Math.round(photoAnalysis.fatPer100g * photoScale),
+        fiber: Math.round(photoAnalysis.fiberPer100g * photoScale * 10) / 10,
+        sodiumMg: Math.round(photoAnalysis.sodiumMgPer100g * photoScale),
+      }
+    : null;
+
+  const logPhotoMeal = () => {
+    if (!photoAnalysis || !scaledPhotoNutrition) return;
+    const g = Math.max(1, Math.round(activePhotoGrams || photoAnalysis.estimatedGrams));
+    onAddFood({
+      id: generateId(),
+      name: `${photoAnalysis.title} (${g}${photoAnalysis.unitLabel})`,
+      meal,
+      calories: scaledPhotoNutrition.calories,
+      protein: scaledPhotoNutrition.protein,
+      carbs: scaledPhotoNutrition.carbs,
+      fat: scaledPhotoNutrition.fat,
+      sugar: scaledPhotoNutrition.sugar,
+      fiber: scaledPhotoNutrition.fiber,
+      sodiumMg: scaledPhotoNutrition.sodiumMg,
+      grams: g,
+      timestamp: formatTimeNow(),
+    });
+    setPhotoPreview(null);
+    setPhotoAnalysis(null);
+    setPhotoHint("");
   };
 
   const handleManualSubmit = (e: React.FormEvent) => {
@@ -359,41 +494,53 @@ export default function CalorieTracker({
         <div className="glass-card min-w-0 space-y-4 rounded-3xl p-4 sm:p-6 lg:col-span-7">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             {/* Mode Switcher */}
-            <div className="grid w-full grid-cols-3 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs sm:flex sm:w-auto">
+            <div className="grid w-full grid-cols-4 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs sm:flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => setLogTab("search")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition sm:px-3 sm:py-1.5 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 ${
                   logTab === "search"
                     ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Search className="h-3.5 w-3.5 text-orange-400" />
-                <span className="truncate">Food Search</span>
+                <Search className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+                <span className="truncate">Search</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogTab("photo")}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 ${
+                  logTab === "photo"
+                    ? "bg-white/[0.1] text-white shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Camera className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                <span className="truncate">Photo</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLogTab("ai")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition sm:px-3 sm:py-1.5 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 ${
                   logTab === "ai"
                     ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Wand2 className="h-3.5 w-3.5 text-violet-400" />
-                <span className="truncate">AI Estimator</span>
+                <Wand2 className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+                <span className="truncate">AI Text</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLogTab("manual")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition sm:px-3 sm:py-1.5 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 ${
                   logTab === "manual"
                     ? "bg-white/[0.1] text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Utensils className="h-3.5 w-3.5 text-emerald-400" />
+                <Utensils className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                 <span className="truncate">Custom</span>
               </button>
             </div>
@@ -552,7 +699,245 @@ export default function CalorieTracker({
             </div>
           )}
 
-          {/* TAB 2: AI MEAL ESTIMATOR */}
+          {/* TAB 2: PHOTO FOOD & LABEL SCANNER */}
+          {logTab === "photo" && (
+            <div className="space-y-3">
+              {/* Hidden Camera & Gallery File Inputs */}
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoFileSelected}
+                className="hidden"
+              />
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoFileSelected}
+                className="hidden"
+              />
+
+              <input
+                type="text"
+                value={photoHint}
+                onChange={(e) => setPhotoHint(e.target.value)}
+                placeholder="Optional note (e.g. 'cooked white rice', 'cheese burger', 'coke can')..."
+                className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-xs text-white outline-none transition focus:border-cyan-500"
+              />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={photoScanning}
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 px-3 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition hover:brightness-105 disabled:opacity-60"
+                >
+                  <Camera className="h-4 w-4" />
+                  Take Photo
+                </button>
+                <button
+                  type="button"
+                  disabled={photoScanning}
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-60"
+                >
+                  <Upload className="h-4 w-4 text-cyan-400" />
+                  Upload Gallery
+                </button>
+              </div>
+
+              {photoPreview && (
+                <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-black/40">
+                  <img
+                    src={photoPreview}
+                    alt="Scanned food preview"
+                    className="max-h-48 w-full object-cover"
+                  />
+                  <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2">
+                    <button
+                      type="button"
+                      disabled={photoScanning}
+                      onClick={() => analyzeFoodDataUrl(photoPreview)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:bg-cyan-500/25 disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Re-analyze
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoPreview(null);
+                        setPhotoAnalysis(null);
+                        setPhotoError(null);
+                      }}
+                      className="text-[11px] font-medium text-zinc-400 hover:text-white"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {photoScanning && (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 py-5 text-xs font-semibold text-cyan-200">
+                  <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+                  Scanning food, macros, sugar &amp; nutrition details...
+                </div>
+              )}
+
+              {photoError && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>{photoError}</span>
+                </div>
+              )}
+
+              {photoAnalysis && scaledPhotoNutrition && (
+                <div className="space-y-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h4 className="text-sm font-bold text-white">
+                          {photoAnalysis.title}
+                        </h4>
+                        <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-cyan-300">
+                          {photoAnalysis.category}
+                        </span>
+                      </div>
+                      {photoAnalysis.notes && (
+                        <p className="mt-1 text-[11px] text-zinc-400">
+                          {photoAnalysis.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Interactive Grams / ml Input */}
+                  <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-semibold text-zinc-300">
+                        Exact Weight ({photoAnalysis.unitLabel}):
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          value={photoGrams}
+                          onChange={(e) => setPhotoGrams(e.target.value)}
+                          className="w-24 rounded-lg border border-cyan-500/40 bg-zinc-950 px-2.5 py-1 text-right text-sm font-bold text-white outline-none focus:border-cyan-400 tabular-nums"
+                        />
+                        <span className="text-xs font-semibold text-zinc-400">
+                          {photoAnalysis.unitLabel}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {[100, 150, 200, 300, 500].map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => setPhotoGrams(String(g))}
+                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold tabular-nums transition ${
+                            Number(photoGrams) === g
+                              ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50"
+                              : "bg-white/[0.05] text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {g}
+                          {photoAnalysis.unitLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live Scaled Nutrition Grid */}
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Calories</p>
+                      <p className="text-sm font-extrabold text-orange-300 tabular-nums">
+                        {scaledPhotoNutrition.calories}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Protein</p>
+                      <p className="text-sm font-extrabold text-emerald-300 tabular-nums">
+                        {scaledPhotoNutrition.protein}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Carbs</p>
+                      <p className="text-sm font-extrabold text-amber-300 tabular-nums">
+                        {scaledPhotoNutrition.carbs}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Sugar</p>
+                      <p className="text-sm font-extrabold text-pink-300 tabular-nums">
+                        {scaledPhotoNutrition.sugar}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Fat</p>
+                      <p className="text-sm font-extrabold text-rose-300 tabular-nums">
+                        {scaledPhotoNutrition.fat}g
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-black/40 p-2 text-center">
+                      <p className="text-[10px] text-zinc-400">Fiber</p>
+                      <p className="text-sm font-extrabold text-teal-300 tabular-nums">
+                        {scaledPhotoNutrition.fiber}g
+                      </p>
+                    </div>
+                    <div className="col-span-3 rounded-xl bg-black/40 p-2 text-center sm:col-span-2">
+                      <p className="text-[10px] text-zinc-400">Sodium</p>
+                      <p className="text-sm font-extrabold text-sky-300 tabular-nums">
+                        {scaledPhotoNutrition.sodiumMg} mg
+                      </p>
+                    </div>
+                  </div>
+
+                  {photoAnalysis.items.length > 1 && (
+                    <div className="space-y-1 border-t border-white/[0.08] pt-2 text-[11px] text-zinc-400">
+                      <p className="font-semibold text-zinc-300">
+                        Detected items (per 100{photoAnalysis.unitLabel} baseline):
+                      </p>
+                      {photoAnalysis.items.map((it, i) => (
+                        <div key={i} className="flex justify-between gap-2">
+                          <span className="truncate">{it.name}</span>
+                          <span className="shrink-0 tabular-nums text-zinc-300">
+                            {Math.round(it.caloriesPer100g)} kcal / 100
+                            {photoAnalysis.unitLabel}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={logPhotoMeal}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition hover:brightness-105"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add to {meal} ({scaledPhotoNutrition.calories} kcal)
+                  </button>
+                </div>
+              )}
+
+              {!photoPreview && !photoScanning && !photoAnalysis && (
+                <p className="rounded-2xl border border-dashed border-white/[0.08] bg-black/20 py-6 text-center text-xs text-zinc-500">
+                  Snap or upload cooked food, fast food (burger, fries), or
+                  packaged items (Coke, chips) — then adjust exact grams to
+                  recalculate calories, sugar &amp; macros.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: AI MEAL ESTIMATOR */}
           {logTab === "ai" && (
             <div className="space-y-3">
               <form onSubmit={handleEstimateMeal} className="space-y-2.5">

@@ -107,6 +107,10 @@ export interface FoodEntry {
   protein: number;
   carbs: number;
   fat: number;
+  sugar?: number;
+  fiber?: number;
+  sodiumMg?: number;
+  grams?: number;
   timestamp: string;
 }
 
