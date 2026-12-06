@@ -295,6 +295,26 @@ export default function CalorieTracker({
     e.target.value = "";
     if (!file) return;
 
+    const allowedTypes = [
+      "image/jpeg",
+      "image/jpg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+    ];
+    if (file.type && !allowedTypes.includes(file.type.toLowerCase())) {
+      setPhotoError(
+        "Unsupported file type. Please use a JPEG, PNG, WebP, or HEIC photo."
+      );
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      setPhotoError("Photo is too large (max 20 MB). Please choose a smaller image.");
+      return;
+    }
+
     setPhotoError(null);
     try {
       const compressed = await compressImageToDataUrl(file);
@@ -706,7 +726,7 @@ export default function CalorieTracker({
               <input
                 ref={cameraInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                 capture="environment"
                 onChange={handlePhotoFileSelected}
                 className="hidden"
@@ -714,7 +734,7 @@ export default function CalorieTracker({
               <input
                 ref={galleryInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                 onChange={handlePhotoFileSelected}
                 className="hidden"
               />
@@ -928,11 +948,17 @@ export default function CalorieTracker({
               )}
 
               {!photoPreview && !photoScanning && !photoAnalysis && (
-                <p className="rounded-2xl border border-dashed border-white/[0.08] bg-black/20 py-6 text-center text-xs text-zinc-500">
-                  Snap or upload cooked food, fast food (burger, fries), or
-                  packaged items (Coke, chips) — then adjust exact grams to
-                  recalculate calories, sugar &amp; macros.
-                </p>
+                <div className="space-y-1.5 rounded-2xl border border-dashed border-white/[0.08] bg-black/20 px-3 py-5 text-center text-xs text-zinc-500">
+                  <p>
+                    Snap or upload cooked food, fast food (burger, fries), or
+                    packaged items (Coke, chips) — then adjust exact grams to
+                    recalculate calories, sugar &amp; macros.
+                  </p>
+                  <p className="text-[11px] text-zinc-600">
+                    Privacy: photos are compressed &amp; EXIF GPS metadata is
+                    stripped before scanning, and never saved to cloud storage.
+                  </p>
+                </div>
               )}
             </div>
           )}
