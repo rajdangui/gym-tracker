@@ -1,4 +1,5 @@
 export type WeightUnit = "kg" | "lb";
+export type LengthUnit = "cm" | "in";
 
 export type MuscleGroup =
   | "Chest"
@@ -114,6 +115,7 @@ export interface UserGoals {
   targetWeight: number | null;
   dailySteps?: number | null;
   weightUnit: WeightUnit;
+  lengthUnit?: LengthUnit;
 }
 
 export interface TrackerState {

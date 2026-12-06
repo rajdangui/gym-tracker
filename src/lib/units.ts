@@ -1,8 +1,34 @@
-import type { TrackerState, WeightUnit } from "@/types/tracker";
+import type { LengthUnit, TrackerState, WeightUnit } from "@/types/tracker";
 
 // Exact international avoirdupois pound: 1 lb = 0.45359237 kg
 export const LB_PER_KG = 1 / 0.45359237; // ~2.20462262185
 export const KG_PER_LB = 0.45359237;
+
+// Exact international inch: 1 in = 2.54 cm
+export const CM_PER_IN = 2.54;
+export const IN_PER_CM = 1 / 2.54;
+
+export function convertLength(
+  value: number,
+  from: LengthUnit,
+  to: LengthUnit,
+  decimals = 1
+): number {
+  if (from === to) return value;
+  const raw = from === "cm" ? value * IN_PER_CM : value * CM_PER_IN;
+  const factor = Math.pow(10, decimals);
+  return Math.round(raw * factor) / factor;
+}
+
+export function toCm(value: number, unit: LengthUnit): number {
+  return unit === "cm" ? value : value * CM_PER_IN;
+}
+
+export function fromCm(cm: number, unit: LengthUnit, decimals = 1): number {
+  const raw = unit === "cm" ? cm : cm * IN_PER_CM;
+  const factor = Math.pow(10, decimals);
+  return Math.round(raw * factor) / factor;
+}
 
 export function convertWeight(
   value: number,

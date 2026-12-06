@@ -18,6 +18,7 @@ import {
 import type {
   DayLog,
   FoodEntry,
+  LengthUnit,
   MuscleGroup,
   NavTab,
   TrackerState,
@@ -385,6 +386,13 @@ export default function GymTrackerApp() {
 
   const handleChangeWeightUnit = (nextUnit: WeightUnit) => {
     setState((prev) => convertTrackerWeights(prev, nextUnit));
+  };
+
+  const handleChangeLengthUnit = (nextUnit: LengthUnit) => {
+    setState((prev) => ({
+      ...prev,
+      goals: { ...prev.goals, lengthUnit: nextUnit },
+    }));
   };
 
   const handleUpdateProfile = (profile: UserProfile) => {
@@ -878,6 +886,7 @@ export default function GymTrackerApp() {
               currentBodyWeight={currentDay.bodyWeight}
               onSaveBodyWeight={handleSaveBodyWeight}
               onChangeWeightUnit={handleChangeWeightUnit}
+              onChangeLengthUnit={handleChangeLengthUnit}
               onUpdateGoals={handleUpdateGoals}
               onUpdateProfile={handleUpdateProfile}
             />
@@ -894,6 +903,7 @@ export default function GymTrackerApp() {
               onSignOut={handleSignOut}
               onManualSync={handleManualSync}
               onChangeWeightUnit={handleChangeWeightUnit}
+              onChangeLengthUnit={handleChangeLengthUnit}
               onToggleReminders={handleToggleReminders}
               onClearWaterPlan={handleClearWaterPlan}
               onImportState={setState}

@@ -18,7 +18,7 @@ import {
   Upload,
   User,
 } from "lucide-react";
-import type { TrackerState, WeightUnit } from "@/types/tracker";
+import type { LengthUnit, TrackerState, WeightUnit } from "@/types/tracker";
 import {
   type CloudAuthSession,
   type SyncStatus,
@@ -28,6 +28,7 @@ import {
   signUpWithEmail,
 } from "@/lib/firebase-cloud";
 import WeightUnitToggle from "./WeightUnitToggle";
+import LengthUnitToggle from "./LengthUnitToggle";
 import PwaInstallButton from "./PwaInstallButton";
 
 interface AppSettingsProps {
@@ -40,6 +41,7 @@ interface AppSettingsProps {
   onSignOut: () => void;
   onManualSync: () => Promise<void>;
   onChangeWeightUnit: (unit: WeightUnit) => void;
+  onChangeLengthUnit: (unit: LengthUnit) => void;
   onToggleReminders: (enabled: boolean) => void;
   onClearWaterPlan: () => void;
   onImportState: (next: TrackerState) => void;
@@ -56,6 +58,7 @@ export default function AppSettings({
   onSignOut,
   onManualSync,
   onChangeWeightUnit,
+  onChangeLengthUnit,
   onToggleReminders,
   onClearWaterPlan,
   onImportState,
@@ -424,16 +427,22 @@ export default function AppSettings({
                 <Scale className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-bold text-white">Weight Units</h3>
+                <h3 className="text-sm font-bold text-white">Units</h3>
                 <p className="text-xs text-zinc-400">
-                  Converts all logged weights accurately
+                  Weight (kg/lb) &amp; Height/Tape (cm/in)
                 </p>
               </div>
             </div>
-            <WeightUnitToggle
-              unit={state.goals.weightUnit}
-              onChange={onChangeWeightUnit}
-            />
+            <div className="flex items-center gap-2">
+              <WeightUnitToggle
+                unit={state.goals.weightUnit}
+                onChange={onChangeWeightUnit}
+              />
+              <LengthUnitToggle
+                unit={state.goals.lengthUnit ?? "cm"}
+                onChange={onChangeLengthUnit}
+              />
+            </div>
           </div>
         </div>
 

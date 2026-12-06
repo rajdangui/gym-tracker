@@ -15,6 +15,7 @@ import type {
   ActivityLevel,
   BiologicalSex,
   FitnessGoalType,
+  LengthUnit,
   TrackerState,
   UserGoals,
   UserProfile,
@@ -28,14 +29,16 @@ import {
   calculateOneRepMax,
 } from "@/lib/calculators";
 import { EMPTY_PROFILE } from "@/lib/storage";
-import { fromKg } from "@/lib/units";
+import { fromCm, fromKg, toCm } from "@/lib/units";
 import WeightUnitToggle from "./WeightUnitToggle";
+import LengthUnitToggle from "./LengthUnitToggle";
 
 interface ProfileCalculatorsProps {
   state: TrackerState;
   currentBodyWeight?: number | null;
   onSaveBodyWeight: (weight: number | null) => void;
   onChangeWeightUnit: (unit: WeightUnit) => void;
+  onChangeLengthUnit: (unit: LengthUnit) => void;
   onUpdateGoals: (goals: UserGoals) => void;
   onUpdateProfile: (profile: UserProfile) => void;
 }
@@ -47,11 +50,13 @@ export default function ProfileCalculators({
   currentBodyWeight,
   onSaveBodyWeight,
   onChangeWeightUnit,
+  onChangeLengthUnit,
   onUpdateGoals,
   onUpdateProfile,
 }: ProfileCalculatorsProps) {
   const profile = state.profile ?? EMPTY_PROFILE;
   const { goals } = state;
+  const lengthUnit: LengthUnit = goals.lengthUnit ?? "cm";
 
   const [notice, setNotice] = useState<string | null>(null);
   const [calcTab, setCalcTab] = useState<CalcTab>("bodyfat");
@@ -60,8 +65,10 @@ export default function ProfileCalculators({
   const [name, setName] = useState(profile.name ?? "");
   const [age, setAge] = useState(profile.age !== null ? String(profile.age) : "");
   const [sex, setSex] = useState<BiologicalSex | "">(profile.sex ?? "");
-  const [heightCm, setHeightCm] = useState(
-    profile.heightCm !== null ? String(profile.heightCm) : ""
+  const [heightInput, setHeightInput] = useState(
+    profile.heightCm !== null
+      ? String(fromCm(profile.heightCm, lengthUnit))
+      : ""
   );
   const [activityLevel, setActivityLevel] = useState<ActivityLevel | "">(
     profile.activityLevel ?? ""
@@ -79,15 +86,15 @@ export default function ProfileCalculators({
   );
   const [weightUnit, setWeightUnit] = useState<WeightUnit>(goals.weightUnit);
 
-  // Body Fat inputs
-  const [neckCm, setNeckCm] = useState(
-    profile.neckCm !== null ? String(profile.neckCm) : ""
+  // Body Fat inputs (displayed in lengthUnit, converted to cm for U.S. Navy equation)
+  const [neckInput, setNeckInput] = useState(
+    profile.neckCm !== null ? String(fromCm(profile.neckCm, lengthUnit)) : ""
   );
-  const [waistCm, setWaistCm] = useState(
-    profile.waistCm !== null ? String(profile.waistCm) : ""
+  const [waistInput, setWaistInput] = useState(
+    profile.waistCm !== null ? String(fromCm(profile.waistCm, lengthUnit)) : ""
   );
-  const [hipCm, setHipCm] = useState(
-    profile.hipCm !== null ? String(profile.hipCm) : ""
+  const [hipInput, setHipInput] = useState(
+    profile.hipCm !== null ? String(fromCm(profile.hipCm, lengthUnit)) : ""
   );
 
   // 1RM inputs
@@ -119,18 +126,37 @@ export default function ProfileCalculators({
     return v.trim() && !Number.isNaN(n) && n > 0 ? n : null;
   };
 
+  const handleSwitchLengthUnit = (nextUnit: LengthUnit) => {
+    if (nextUnit === lengthUnit) return;
+    const convertInput = (raw: string) => {
+      const n = parsedNum(raw);
+      if (n === null) return "";
+      const cm = toCm(n, lengthUnit);
+      return String(fromCm(cm, nextUnit));
+    };
+    setHeightInput(convertInput(heightInput));
+    setNeckInput(convertInput(neckInput));
+    setWaistInput(convertInput(waistInput));
+    setHipInput(convertInput(hipInput));
+    onChangeLengthUnit(nextUnit);
+  };
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    const hVal = parsedNum(heightInput);
+    const nVal = parsedNum(neckInput);
+    const wVal = parsedNum(waistInput);
+    const hpVal = parsedNum(hipInput);
     const nextProfile: UserProfile = {
       name: name.trim() || null,
       age: parsedNum(age),
       sex: sex || null,
-      heightCm: parsedNum(heightCm),
+      heightCm: hVal !== null ? Math.round(toCm(hVal, lengthUnit) * 10) / 10 : null,
       activityLevel: activityLevel || null,
       fitnessGoal: fitnessGoal || null,
-      neckCm: parsedNum(neckCm),
-      waistCm: parsedNum(waistCm),
-      hipCm: parsedNum(hipCm),
+      neckCm: nVal !== null ? Math.round(toCm(nVal, lengthUnit) * 10) / 10 : null,
+      waistCm: wVal !== null ? Math.round(toCm(wVal, lengthUnit) * 10) / 10 : null,
+      hipCm: hpVal !== null ? Math.round(toCm(hpVal, lengthUnit) * 10) / 10 : null,
     };
     onUpdateProfile(nextProfile);
 
@@ -146,7 +172,7 @@ export default function ProfileCalculators({
     showNotice("Profile & body stats saved!");
   };
 
-  // Convert weight to kg for clinical formulas if user uses lb
+  // Convert weight to kg & lengths to cm for clinical formulas
   const rawWeight = parsedNum(weightInput);
   const weightKg =
     rawWeight !== null
@@ -155,24 +181,33 @@ export default function ProfileCalculators({
         : rawWeight
       : null;
 
+  const rawHeight = parsedNum(heightInput);
+  const heightCmVal = rawHeight !== null ? toCm(rawHeight, lengthUnit) : null;
+  const rawNeck = parsedNum(neckInput);
+  const neckCmVal = rawNeck !== null ? toCm(rawNeck, lengthUnit) : null;
+  const rawWaist = parsedNum(waistInput);
+  const waistCmVal = rawWaist !== null ? toCm(rawWaist, lengthUnit) : null;
+  const rawHip = parsedNum(hipInput);
+  const hipCmVal = rawHip !== null ? toCm(rawHip, lengthUnit) : null;
+
   const navyResult =
-    sex && parsedNum(heightCm) && parsedNum(neckCm) && parsedNum(waistCm)
+    sex && heightCmVal && neckCmVal && waistCmVal
       ? calculateNavyBodyFat({
           sex,
-          heightCm: parsedNum(heightCm)!,
-          neckCm: parsedNum(neckCm)!,
-          waistCm: parsedNum(waistCm)!,
-          hipCm: parsedNum(hipCm) ?? undefined,
+          heightCm: heightCmVal,
+          neckCm: neckCmVal,
+          waistCm: waistCmVal,
+          hipCm: hipCmVal ?? undefined,
           weightKg: weightKg ?? undefined,
         })
       : null;
 
   const tdeeResult =
-    sex && weightKg && parsedNum(heightCm) && parsedNum(age) && activityLevel
+    sex && weightKg && heightCmVal && parsedNum(age) && activityLevel
       ? calculateMifflinStJeor({
           sex,
           weightKg,
-          heightCm: parsedNum(heightCm)!,
+          heightCm: heightCmVal,
           age: parsedNum(age)!,
           activityLevel,
           goal: fitnessGoal || "maintain",
@@ -180,9 +215,7 @@ export default function ProfileCalculators({
       : null;
 
   const bmiResult =
-    weightKg && parsedNum(heightCm)
-      ? calculateBMI(weightKg, parsedNum(heightCm)!)
-      : null;
+    weightKg && heightCmVal ? calculateBMI(weightKg, heightCmVal) : null;
 
   const oneRmResult =
     parsedNum(liftWeight) && parsedNum(liftReps)
@@ -231,11 +264,15 @@ export default function ProfileCalculators({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <WeightUnitToggle
               unit={goals.weightUnit}
               onChange={onChangeWeightUnit}
               compact
+            />
+            <LengthUnitToggle
+              unit={lengthUnit}
+              onChange={handleSwitchLengthUnit}
             />
             <button
               type="submit"
@@ -299,17 +336,17 @@ export default function ProfileCalculators({
 
           <div>
             <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
-              Height (cm)
+              Height ({lengthUnit})
             </label>
             <input
               type="number"
               inputMode="decimal"
-              step="0.5"
-              min={100}
-              max={250}
-              value={heightCm}
-              onChange={(e) => setHeightCm(e.target.value)}
-              placeholder="e.g. 175"
+              step="0.1"
+              min={20}
+              max={260}
+              value={heightInput}
+              onChange={(e) => setHeightInput(e.target.value)}
+              placeholder={lengthUnit === "cm" ? "e.g. 175" : "e.g. 68.9"}
               className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500"
             />
           </div>
@@ -465,55 +502,55 @@ export default function ProfileCalculators({
               <p className="text-xs text-zinc-400">
                 <strong>U.S. Navy Circumference Method</strong> (Hodgdon &amp;
                 Beckett, 1984). Uses your Profile sex &amp; height plus tape
-                measurements in cm:
+                measurements in {lengthUnit}:
               </p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-[11px] text-zinc-400">
-                    Neck (cm)
+                    Neck ({lengthUnit})
                   </label>
                   <input
                     type="number"
                     inputMode="decimal"
-                    step="0.5"
-                    value={neckCm}
-                    onChange={(e) => setNeckCm(e.target.value)}
-                    placeholder="e.g. 38"
+                    step="0.1"
+                    value={neckInput}
+                    onChange={(e) => setNeckInput(e.target.value)}
+                    placeholder={lengthUnit === "cm" ? "e.g. 38" : "e.g. 15"}
                     className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-cyan-500"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] text-zinc-400">
-                    Waist (cm)
+                    Waist ({lengthUnit})
                   </label>
                   <input
                     type="number"
                     inputMode="decimal"
-                    step="0.5"
-                    value={waistCm}
-                    onChange={(e) => setWaistCm(e.target.value)}
-                    placeholder="e.g. 82"
+                    step="0.1"
+                    value={waistInput}
+                    onChange={(e) => setWaistInput(e.target.value)}
+                    placeholder={lengthUnit === "cm" ? "e.g. 82" : "e.g. 32.3"}
                     className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-cyan-500"
                   />
                 </div>
                 {sex === "female" && (
                   <div>
                     <label className="mb-1 block text-[11px] text-zinc-400">
-                      Hip (cm)
+                      Hip ({lengthUnit})
                     </label>
                     <input
                       type="number"
                       inputMode="decimal"
-                      step="0.5"
-                      value={hipCm}
-                      onChange={(e) => setHipCm(e.target.value)}
-                      placeholder="e.g. 96"
+                      step="0.1"
+                      value={hipInput}
+                      onChange={(e) => setHipInput(e.target.value)}
+                      placeholder={lengthUnit === "cm" ? "e.g. 96" : "e.g. 37.8"}
                       className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-cyan-500"
                     />
                   </div>
                 )}
               </div>
-              {(!sex || !parsedNum(heightCm)) && (
+              {(!sex || !heightCmVal) && (
                 <p className="text-[11px] text-amber-300">
                   Select Biological Sex and Height in your User Profile above to
                   compute Body Fat %.

@@ -26,6 +26,7 @@ export const EMPTY_GOALS: UserGoals = {
   targetWeight: null,
   dailySteps: null,
   weightUnit: "kg",
+  lengthUnit: "cm",
 };
 
 export function createEmptyDay(date: string): DayLog {
