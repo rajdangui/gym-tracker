@@ -10,9 +10,17 @@ export interface CloudAuthSession {
   uid: string;
   email: string;
   displayName?: string;
+  photoUrl?: string;
   idToken: string;
   refreshToken: string;
   expiresAtMs: number;
+}
+
+function safePhotoUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("https://")) return undefined;
+  return trimmed.slice(0, 1000);
 }
 
 export type SyncStatus = "offline-guest" | "syncing" | "synced" | "error";
@@ -164,6 +172,7 @@ export async function signInWithEmail(
     uid: data.localId,
     email: data.email,
     displayName: data.displayName || undefined,
+    photoUrl: safePhotoUrl(data.profilePicture || data.photoUrl),
     idToken: data.idToken,
     refreshToken: data.refreshToken,
     expiresAtMs: Date.now() + Number(data.expiresIn || 3600) * 1000,
@@ -226,6 +235,7 @@ export async function signInWithGoogle(): Promise<CloudAuthSession> {
       uid: user.uid,
       email: user.email || "",
       displayName: user.displayName || undefined,
+      photoUrl: safePhotoUrl(user.photoURL),
       idToken,
       refreshToken: user.refreshToken,
       expiresAtMs: Date.now() + 3500 * 1000,

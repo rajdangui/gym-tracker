@@ -34,9 +34,11 @@ import { fromCm, fromKg, toCm } from "@/lib/units";
 import WeightUnitToggle from "./WeightUnitToggle";
 import LengthUnitToggle from "./LengthUnitToggle";
 import FormGuideModal from "./FormGuideModal";
+import UserAvatar from "./UserAvatar";
 
 interface ProfileCalculatorsProps {
   state: TrackerState;
+  photoUrl?: string | null;
   currentBodyWeight?: number | null;
   onSaveBodyWeight: (weight: number | null) => void;
   onChangeWeightUnit: (unit: WeightUnit) => void;
@@ -49,6 +51,7 @@ type CalcTab = "bodyfat" | "tdee" | "bmi" | "onerm";
 
 export default function ProfileCalculators({
   state,
+  photoUrl,
   currentBodyWeight,
   onSaveBodyWeight,
   onChangeWeightUnit,
@@ -256,10 +259,15 @@ export default function ProfileCalculators({
           className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-emerald-500/[0.07] to-transparent"
         />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25">
-              <User className="h-4 w-4" />
-            </span>
+          <div className="flex items-center gap-3">
+            <UserAvatar
+              photoUrl={photoUrl}
+              name={profile.name}
+              sizeClass="h-10 w-10"
+              roundedClass="rounded-xl"
+              fallbackClass="bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25"
+              iconClass="h-5 w-5"
+            />
             <div>
               <h2 className="text-base font-bold text-white">User Profile</h2>
               <p className="text-xs text-zinc-400">

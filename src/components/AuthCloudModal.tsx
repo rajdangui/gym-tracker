@@ -20,6 +20,7 @@ import {
   signInWithGoogle,
   signUpWithEmail,
 } from "@/lib/firebase-cloud";
+import UserAvatar from "./UserAvatar";
 
 interface AuthCloudModalProps {
   open: boolean;
@@ -125,9 +126,13 @@ export default function AuthCloudModal({
           <div className="mt-5 space-y-4">
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/20 text-sm font-bold text-emerald-300">
-                  {(session.displayName || session.email)[0]?.toUpperCase()}
-                </div>
+                <UserAvatar
+                  photoUrl={session.photoUrl}
+                  name={session.displayName || session.email}
+                  sizeClass="h-9 w-9"
+                  roundedClass="rounded-full"
+                  fallbackClass="bg-emerald-500/20 text-emerald-300"
+                />
                 <div className="min-w-0 flex-1">
                   {session.displayName && (
                     <p className="truncate text-sm font-semibold text-white">

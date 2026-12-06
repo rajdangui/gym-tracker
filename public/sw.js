@@ -1,4 +1,4 @@
-const CACHE_NAME = "ironpulse-pwa-v24";
+const CACHE_NAME = "ironpulse-pwa-v25";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",

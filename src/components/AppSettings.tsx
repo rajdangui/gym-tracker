@@ -18,6 +18,7 @@ import {
   Upload,
   User,
 } from "lucide-react";
+import UserAvatar from "./UserAvatar";
 import type { LengthUnit, TrackerState, WeightUnit } from "@/types/tracker";
 import {
   type CloudAuthSession,
@@ -202,9 +203,13 @@ export default function AppSettings({
             <div className="mt-5 space-y-4">
               <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4">
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20 text-sm font-bold text-emerald-300">
-                    {(session.displayName || session.email)[0]?.toUpperCase()}
-                  </div>
+                  <UserAvatar
+                    photoUrl={session.photoUrl}
+                    name={session.displayName || session.email}
+                    sizeClass="h-10 w-10"
+                    roundedClass="rounded-full"
+                    fallbackClass="bg-emerald-500/20 text-emerald-300"
+                  />
                   <div className="min-w-0 flex-1">
                     {session.displayName && (
                       <p className="truncate text-sm font-semibold text-white">

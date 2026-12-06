@@ -35,6 +35,7 @@ import { WORKOUT_TEMPLATES } from "@/lib/presets";
 import { buildWaterPlan, formatSlotTime, slotMinutes } from "@/lib/water-plan";
 import { DateJumpModal } from "./DateJumpModal";
 import PulseAgent from "./PulseAgent";
+import UserAvatar from "./UserAvatar";
 import {
   computeActiveStreak,
   createEmptyDay,
@@ -710,9 +711,13 @@ export default function GymTrackerApp() {
                 Profile &amp; Calculators
               </p>
             </div>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
-              <User className="h-4 w-4" />
-            </div>
+            <UserAvatar
+              photoUrl={session?.photoUrl}
+              name={state.profile?.name || session?.displayName || session?.email}
+              sizeClass="h-8 w-8"
+              roundedClass="rounded-xl"
+              fallbackClass="bg-sky-500/15 text-sky-400"
+            />
           </button>
 
           <div className="glass-card rounded-2xl p-4">
@@ -768,15 +773,22 @@ export default function GymTrackerApp() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("profile")}
-                  className={`inline-flex h-9 items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition ${
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition ${
                     activeTab === "profile"
                       ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
                       : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
                   }`}
                 >
-                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <UserAvatar
+                    photoUrl={session?.photoUrl}
+                    name={state.profile?.name || session?.displayName || session?.email}
+                    sizeClass="h-5 w-5"
+                    roundedClass="rounded-full"
+                    fallbackClass="bg-sky-500/20 text-sky-300"
+                    iconClass="h-3.5 w-3.5"
+                  />
                   <span className="max-w-[52px] truncate sm:max-w-[80px]">
-                    {state.profile?.name || "Profile"}
+                    {state.profile?.name || session?.displayName || "Profile"}
                   </span>
                 </button>
                 <button
@@ -997,6 +1009,7 @@ export default function GymTrackerApp() {
           {activeTab === "profile" && (
             <ProfileCalculators
               state={state}
+              photoUrl={session?.photoUrl}
               currentBodyWeight={currentDay.bodyWeight}
               onSaveBodyWeight={handleSaveBodyWeight}
               onChangeWeightUnit={handleChangeWeightUnit}
