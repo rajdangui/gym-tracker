@@ -621,7 +621,7 @@ export default function OverviewDashboard({
       {/* Bottom 2-Column Analytics */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* 7-Day Activity Chart */}
-        <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-7">
+        <div className="glass-card min-w-0 rounded-3xl p-4 sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-base font-bold tracking-tight text-white">
@@ -683,7 +683,7 @@ export default function OverviewDashboard({
                 <div className="border-t border-dashed border-white/[0.06]" />
               </div>
 
-              <div className="relative grid h-48 grid-cols-7 items-end gap-2 sm:gap-3">
+              <div className="relative grid h-48 grid-cols-7 items-end gap-1 sm:gap-3">
                 {last7Data.map((item) => {
                   const val =
                     chartMetric === "calories"
@@ -707,9 +707,9 @@ export default function OverviewDashboard({
                   return (
                     <div
                       key={item.dateKey}
-                      className="flex h-full flex-col items-center justify-end gap-1.5"
+                      className="flex h-full min-w-0 flex-col items-center justify-end gap-1.5"
                     >
-                      <span className="tabular-nums text-[10px] font-medium text-zinc-400">
+                      <span className="tabular-nums w-full truncate text-center text-[9px] font-medium text-zinc-400 sm:text-[10px]">
                         {val <= 0
                           ? "—"
                           : chartMetric === "water"
@@ -752,7 +752,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Streak & Personal Records */}
-        <div className="glass-card flex flex-col justify-between gap-4 rounded-3xl p-5 sm:p-6 lg:col-span-5">
+        <div className="glass-card flex min-w-0 flex-col justify-between gap-4 rounded-3xl p-4 sm:p-6 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-base font-bold tracking-tight text-white">

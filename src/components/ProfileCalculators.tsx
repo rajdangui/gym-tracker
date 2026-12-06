@@ -473,7 +473,7 @@ export default function ProfileCalculators({
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-4 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs sm:flex sm:w-auto">
+          <div className="grid w-full grid-cols-4 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-[11px] sm:flex sm:w-auto sm:text-xs">
             {(
               [
                 { id: "bodyfat", label: "Body Fat" },
@@ -486,7 +486,7 @@ export default function ProfileCalculators({
                 key={t.id}
                 type="button"
                 onClick={() => setCalcTab(t.id)}
-                className={`rounded-lg px-2 py-1.5 font-semibold transition sm:px-3 ${
+                className={`truncate rounded-lg px-1.5 py-1.5 font-semibold transition sm:px-3 ${
                   calcTab === t.id
                     ? "bg-white/[0.1] text-white"
                     : "text-zinc-400 hover:text-zinc-200"
@@ -765,11 +765,11 @@ export default function ProfileCalculators({
             {oneRmResult ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
+                  <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3 sm:p-3.5">
                     <p className="text-[10px] font-semibold uppercase text-emerald-300">
-                      Estimated 1RM
+                      Est. 1RM
                     </p>
-                    <p className="tabular-nums mt-0.5 text-2xl font-extrabold text-white">
+                    <p className="tabular-nums mt-0.5 truncate text-lg font-extrabold text-white sm:text-2xl">
                       {oneRmResult.average} {weightUnit}
                     </p>
                   </div>

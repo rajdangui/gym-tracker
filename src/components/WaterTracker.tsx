@@ -375,7 +375,7 @@ export default function WaterTracker({
             No hydration history yet. Log water to see your 7-day chart.
           </div>
         ) : (
-          <div className="mt-5 grid h-40 grid-cols-7 items-end gap-2 sm:gap-4">
+          <div className="mt-5 grid h-40 grid-cols-7 items-end gap-1 sm:gap-4">
             {last7Water.map((d) => {
               const hPct =
                 d.ml > 0 ? Math.max(7, Math.round((d.ml / maxWater) * 100)) : 0;
@@ -383,9 +383,9 @@ export default function WaterTracker({
               return (
                 <div
                   key={d.key}
-                  className="flex h-full flex-col items-center justify-end gap-1.5"
+                  className="flex h-full min-w-0 flex-col items-center justify-end gap-1.5"
                 >
-                  <span className="tabular-nums text-[10px] font-medium text-zinc-400">
+                  <span className="tabular-nums w-full truncate text-center text-[9px] font-medium text-zinc-400 sm:text-[10px]">
                     {d.ml > 0 ? `${(d.ml / 1000).toFixed(1)}L` : "—"}
                   </span>
                   <div className="flex h-28 w-full items-end rounded-xl border border-white/[0.04] bg-black/35 p-1">

@@ -301,7 +301,7 @@ export default function CalorieTracker({
 
       {/* Smart Food Logger + Quick Presets */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="glass-card space-y-4 rounded-3xl p-5 sm:p-6 lg:col-span-7">
+        <div className="glass-card min-w-0 space-y-4 rounded-3xl p-4 sm:p-6 lg:col-span-7">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             {/* Mode Switcher */}
             <div className="grid w-full grid-cols-3 rounded-xl border border-white/[0.08] bg-black/40 p-1 text-xs sm:flex sm:w-auto">
@@ -613,7 +613,7 @@ export default function CalorieTracker({
         </div>
 
         {/* Quick Presets */}
-        <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-5">
+        <div className="glass-card min-w-0 rounded-3xl p-4 sm:p-6 lg:col-span-5">
           <h3 className="flex items-center gap-2 text-sm font-bold text-white">
             <Sparkles className="h-4 w-4 text-amber-400" />
             1-Click Fitness Meals
@@ -679,10 +679,10 @@ export default function CalorieTracker({
                   {items.map((item) => (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between rounded-2xl border border-white/[0.05] bg-black/30 px-3.5 py-2.5"
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.05] bg-black/30 px-3 py-2.5"
                     >
-                      <div>
-                        <p className="text-sm font-semibold text-zinc-100">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-zinc-100">
                           {item.name}
                         </p>
                         <p className="tabular-nums text-[11px] text-zinc-500">

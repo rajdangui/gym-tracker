@@ -421,7 +421,7 @@ export default function AppSettings({
       {/* Preferences: Units, Reminders & App Install */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="glass-card rounded-3xl p-5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
                 <Scale className="h-4 w-4" />
@@ -447,7 +447,7 @@ export default function AppSettings({
         </div>
 
         <div className="glass-card rounded-3xl p-5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
                 {state.waterPlan?.remindersEnabled ? (

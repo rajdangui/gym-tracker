@@ -318,7 +318,7 @@ export default function PulseAgent({
             {/* Messages */}
             <div
               ref={scrollRef}
-              className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
+              className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-4 py-4"
             >
               {messages.map((msg) => (
                 <div
@@ -328,7 +328,7 @@ export default function PulseAgent({
                   }`}
                 >
                   <div
-                    className={`max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                    className={`max-w-[88%] break-words whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                       msg.role === "user"
                         ? "bg-gradient-to-r from-emerald-400 to-teal-400 font-semibold text-zinc-950"
                         : "border border-white/[0.08] bg-white/[0.05] text-zinc-100"

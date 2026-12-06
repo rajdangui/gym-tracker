@@ -442,7 +442,7 @@ export default function WorkoutTracker({
           {/* Workout Header & Summary */}
           <div className="glass-card rounded-3xl p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-[220px] flex-1 space-y-2.5">
+              <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="relative">
                   <input
                     type="text"
@@ -507,15 +507,15 @@ export default function WorkoutTracker({
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Sets
                   </p>
-                  <p className="tabular-nums text-sm font-extrabold text-emerald-400">
+                  <p className="tabular-nums truncate text-xs font-extrabold text-emerald-400 sm:text-sm">
                     {totalSets > 0 ? `${completedSets}/${totalSets}` : "—"}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-2 py-2 text-center sm:px-4">
+                <div className="min-w-0 rounded-2xl border border-white/[0.06] bg-black/35 px-1.5 py-2 text-center sm:px-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Volume
                   </p>
-                  <p className="tabular-nums truncate text-sm font-extrabold text-white">
+                  <p className="tabular-nums truncate text-xs font-extrabold text-white sm:text-sm">
                     {totalVolume > 0
                       ? `${totalVolume.toLocaleString()} ${weightUnit}`
                       : "—"}
@@ -564,9 +564,9 @@ export default function WorkoutTracker({
                 key={exercise.id}
                 className="glass-card rounded-3xl p-5"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-bold text-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <h3 className="break-words text-base font-bold text-white">
                       {exercise.name}
                     </h3>
                     <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">

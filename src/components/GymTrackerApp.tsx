@@ -720,17 +720,17 @@ export default function GymTrackerApp() {
         <header className="safe-top sticky top-0 z-20 border-b border-white/[0.06] bg-[#060609]/80 backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:px-8 lg:py-3.5">
             {/* Mobile Row 1: Brand + Compact Utility Actions */}
-            <div className="flex w-full items-center justify-between lg:hidden">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 shadow-md shadow-emerald-500/20">
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 lg:hidden">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 shadow-md shadow-emerald-500/20">
                   <Dumbbell className="h-4 w-4 stroke-[2.4]" />
                 </div>
-                <span className="text-sm font-extrabold tracking-tight text-white">
+                <span className="truncate text-xs font-extrabold tracking-tight text-white sm:text-sm">
                   IronPulse
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <WeightUnitToggle
                   unit={state.goals.weightUnit}
                   onChange={handleChangeWeightUnit}
@@ -739,14 +739,14 @@ export default function GymTrackerApp() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("profile")}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                  className={`inline-flex h-9 items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition ${
                     activeTab === "profile"
                       ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
                       : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
                   }`}
                 >
-                  <User className="h-3.5 w-3.5" />
-                  <span className="max-w-[72px] truncate">
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <span className="max-w-[52px] truncate sm:max-w-[80px]">
                     {state.profile?.name || "Profile"}
                   </span>
                 </button>
@@ -754,7 +754,7 @@ export default function GymTrackerApp() {
                   type="button"
                   onClick={() => setActiveTab("settings")}
                   aria-label="App Settings"
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                     activeTab === "settings"
                       ? "border-white/25 bg-white/15 text-white"
                       : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
@@ -850,7 +850,7 @@ export default function GymTrackerApp() {
         {/* Active View Container */}
         <main
           key={activeTab}
-          className="animate-view-in mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="animate-view-in mx-auto w-full min-w-0 max-w-6xl overflow-x-clip px-3.5 py-5 sm:px-6 lg:px-8 lg:py-8"
         >
           {waterReminderBanner && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/35 bg-cyan-500/15 px-4 py-3 text-xs text-cyan-100">
@@ -1004,12 +1004,12 @@ export default function GymTrackerApp() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-all ${
+                  className={`relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[9px] font-semibold transition-all sm:text-[10px] ${
                     active ? "bg-white/[0.09] text-white" : "text-zinc-500"
                   }`}
                 >
-                  <Icon className={`h-4 w-4 ${active ? item.accent : ""}`} />
-                  <span>{item.label}</span>
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? item.accent : ""}`} />
+                  <span className="w-full truncate text-center">{item.label}</span>
                   {active && (
                     <span
                       className={`absolute -top-0.5 h-1 w-4 rounded-full ${item.dotColor}`}
