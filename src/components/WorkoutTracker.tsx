@@ -4,10 +4,12 @@ import React, { useEffect, useState } from "react";
 import {
   Check,
   Dumbbell,
+  Loader2,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  Sparkles,
   Timer,
   Trash2,
 } from "lucide-react";
@@ -19,17 +21,25 @@ import type {
   WorkoutTemplate,
 } from "@/types/tracker";
 import { MUSCLE_GROUPS, WORKOUT_TEMPLATES } from "@/lib/presets";
+import {
+  type ExerciseSuggestion,
+  searchLocalExercises,
+  searchLocalWorkoutTitles,
+} from "@/lib/exercise-db";
 import { generateId } from "@/lib/date";
+import WeightUnitToggle from "./WeightUnitToggle";
 
 interface WorkoutTrackerProps {
   workout: WorkoutLog | null;
   weightUnit: WeightUnit;
+  onChangeWeightUnit: (unit: WeightUnit) => void;
   onChangeWorkout: (workout: WorkoutLog | null) => void;
 }
 
 export default function WorkoutTracker({
   workout,
   weightUnit,
+  onChangeWeightUnit,
   onChangeWorkout,
 }: WorkoutTrackerProps) {
   // Rest timer state
@@ -37,9 +47,72 @@ export default function WorkoutTracker({
   const [restSeconds, setRestSeconds] = useState(90);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  // Add exercise form state
+  // Add exercise form + SEO auto-recommend state
   const [newExerciseName, setNewExerciseName] = useState("");
   const [newMuscleGroup, setNewMuscleGroup] = useState<MuscleGroup>("Chest");
+  const [exerciseSuggestions, setExerciseSuggestions] = useState<
+    ExerciseSuggestion[]
+  >([]);
+  const [loadingExerciseSuggest, setLoadingExerciseSuggest] = useState(false);
+  const [showExerciseDropdown, setShowExerciseDropdown] = useState(false);
+
+  // Workout title auto-recommend state
+  const [titleSuggestions, setTitleSuggestions] = useState<string[]>([]);
+  const [showTitleDropdown, setShowTitleDropdown] = useState(false);
+
+  useEffect(() => {
+    const q = newExerciseName.trim();
+    if (!q) {
+      setExerciseSuggestions([]);
+      setLoadingExerciseSuggest(false);
+      return;
+    }
+
+    // Show instant local matches immediately
+    setExerciseSuggestions(searchLocalExercises(q));
+
+    if (q.length < 2) return;
+    setLoadingExerciseSuggest(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/exercise-suggest?mode=exercise&q=${encodeURIComponent(q)}`
+        );
+        const data = await res.json();
+        if (Array.isArray(data?.exercises)) {
+          setExerciseSuggestions(data.exercises);
+        }
+      } catch {
+        // Keep instant local suggestions
+      } finally {
+        setLoadingExerciseSuggest(false);
+      }
+    }, 240);
+
+    return () => window.clearTimeout(timer);
+  }, [newExerciseName]);
+
+  useEffect(() => {
+    const q = workout?.title?.trim() ?? "";
+    setTitleSuggestions(searchLocalWorkoutTitles(q));
+    if (q.length < 2 || !showTitleDropdown) return;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/exercise-suggest?mode=workout&q=${encodeURIComponent(q)}`
+        );
+        const data = await res.json();
+        if (Array.isArray(data?.titles)) {
+          setTitleSuggestions(data.titles);
+        }
+      } catch {
+        // Keep local title suggestions
+      }
+    }, 260);
+
+    return () => window.clearTimeout(timer);
+  }, [workout?.title, showTitleDropdown]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -96,15 +169,14 @@ export default function WorkoutTracker({
     });
   };
 
-  const addExercise = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newExerciseName.trim();
+  const addExerciseWith = (name: string, muscleGroup: MuscleGroup) => {
+    const trimmed = name.trim();
     if (!trimmed || !workout) return;
 
     const newEntry: ExerciseEntry = {
       id: generateId(),
       name: trimmed,
-      muscleGroup: newMuscleGroup,
+      muscleGroup,
       sets: [{ id: generateId(), weight: 0, reps: 0, completed: false }],
     };
 
@@ -113,6 +185,13 @@ export default function WorkoutTracker({
       exercises: [...workout.exercises, newEntry],
     });
     setNewExerciseName("");
+    setExerciseSuggestions([]);
+    setShowExerciseDropdown(false);
+  };
+
+  const addExercise = (e: React.FormEvent) => {
+    e.preventDefault();
+    addExerciseWith(newExerciseName, newMuscleGroup);
   };
 
   const removeExercise = (exerciseId: string) => {
@@ -359,15 +438,44 @@ export default function WorkoutTracker({
           <div className="glass-card rounded-3xl p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-[220px] flex-1 space-y-2.5">
-                <input
-                  type="text"
-                  value={workout.title}
-                  onChange={(e) =>
-                    onChangeWorkout({ ...workout, title: e.target.value })
-                  }
-                  placeholder="Workout title (e.g. Push Day)"
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-lg font-bold text-white outline-none transition focus:border-emerald-500"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={workout.title}
+                    onFocus={() => setShowTitleDropdown(true)}
+                    onBlur={() =>
+                      window.setTimeout(() => setShowTitleDropdown(false), 160)
+                    }
+                    onChange={(e) => {
+                      setShowTitleDropdown(true);
+                      onChangeWorkout({ ...workout, title: e.target.value });
+                    }}
+                    placeholder="Workout title (e.g. Push Day, Upper Body...)"
+                    className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-lg font-bold text-white outline-none transition focus:border-emerald-500"
+                  />
+                  {showTitleDropdown && titleSuggestions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                      <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Recommended Workout Names
+                      </p>
+                      {titleSuggestions.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            onChangeWorkout({ ...workout, title: t });
+                            setShowTitleDropdown(false);
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-200 transition hover:bg-emerald-500/15 hover:text-emerald-300"
+                        >
+                          <span>{t}</span>
+                          <Sparkles className="h-3 w-3 text-emerald-400" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={workout.notes}
@@ -379,7 +487,17 @@ export default function WorkoutTracker({
                 />
               </div>
 
-              <div className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-2.5">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+                <div className="flex items-center justify-between sm:justify-end">
+                  <span className="text-[11px] font-medium text-zinc-400 sm:hidden">
+                    Weight Unit
+                  </span>
+                  <WeightUnitToggle
+                    unit={weightUnit}
+                    onChange={onChangeWeightUnit}
+                  />
+                </div>
+                <div className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-2.5">
                 <div className="rounded-2xl border border-white/[0.06] bg-black/35 px-2 py-2 text-center sm:px-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Sets
@@ -429,6 +547,7 @@ export default function WorkoutTracker({
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
+                </div>
               </div>
             </div>
           </div>
@@ -562,18 +681,59 @@ export default function WorkoutTracker({
             ))}
           </div>
 
-          {/* Add Exercise Form */}
+          {/* Add Exercise Form with Live SEO Auto-Recommend */}
           <form
             onSubmit={addExercise}
-            className="glass-card flex flex-col gap-3 rounded-3xl border-dashed p-4 sm:flex-row sm:items-center"
+            className="glass-card relative flex flex-col gap-3 rounded-3xl border-dashed p-4 sm:flex-row sm:items-center"
           >
-            <input
-              type="text"
-              value={newExerciseName}
-              onChange={(e) => setNewExerciseName(e.target.value)}
-              placeholder="Add exercise (e.g. Barbell Bench Press)..."
-              className="w-full flex-1 rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-sm text-white outline-none transition focus:border-emerald-500"
-            />
+            <div className="relative w-full flex-1">
+              <input
+                type="text"
+                value={newExerciseName}
+                onFocus={() => setShowExerciseDropdown(true)}
+                onBlur={() =>
+                  window.setTimeout(() => setShowExerciseDropdown(false), 180)
+                }
+                onChange={(e) => {
+                  setNewExerciseName(e.target.value);
+                  setShowExerciseDropdown(true);
+                }}
+                placeholder="Type exercise (e.g. bench, rdl, lat, squat)..."
+                className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 pr-9 text-sm text-white outline-none transition focus:border-emerald-500"
+              />
+              {loadingExerciseSuggest && (
+                <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-emerald-400" />
+              )}
+
+              {showExerciseDropdown && exerciseSuggestions.length > 0 && (
+                <div className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Recommended Exercises (tap to add)
+                  </p>
+                  {exerciseSuggestions.map((item) => (
+                    <button
+                      key={`${item.name}-${item.muscleGroup}`}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setNewMuscleGroup(item.muscleGroup);
+                        addExerciseWith(item.name, item.muscleGroup);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-emerald-500/15"
+                    >
+                      <span className="font-semibold text-zinc-100">
+                        {item.name}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          {item.muscleGroup}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex gap-2.5">
               <select
                 value={newMuscleGroup}

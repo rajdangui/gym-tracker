@@ -28,11 +28,14 @@ import {
   calculateOneRepMax,
 } from "@/lib/calculators";
 import { EMPTY_PROFILE } from "@/lib/storage";
+import { fromKg } from "@/lib/units";
+import WeightUnitToggle from "./WeightUnitToggle";
 
 interface ProfileCalculatorsProps {
   state: TrackerState;
   currentBodyWeight?: number | null;
   onSaveBodyWeight: (weight: number | null) => void;
+  onChangeWeightUnit: (unit: WeightUnit) => void;
   onUpdateGoals: (goals: UserGoals) => void;
   onUpdateProfile: (profile: UserProfile) => void;
 }
@@ -43,6 +46,7 @@ export default function ProfileCalculators({
   state,
   currentBodyWeight,
   onSaveBodyWeight,
+  onChangeWeightUnit,
   onUpdateGoals,
   onUpdateProfile,
 }: ProfileCalculatorsProps) {
@@ -97,6 +101,13 @@ export default function ProfileCalculators({
         : ""
     );
   }, [currentBodyWeight]);
+
+  useEffect(() => {
+    setTargetWeight(
+      goals.targetWeight !== null ? String(goals.targetWeight) : ""
+    );
+    setWeightUnit(goals.weightUnit);
+  }, [goals.targetWeight, goals.weightUnit]);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -220,12 +231,19 @@ export default function ProfileCalculators({
               </p>
             </div>
           </div>
-          <button
-            type="submit"
-            className="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105"
-          >
-            Save Profile
-          </button>
+          <div className="flex items-center gap-2">
+            <WeightUnitToggle
+              unit={goals.weightUnit}
+              onChange={onChangeWeightUnit}
+              compact
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105"
+            >
+              Save Profile
+            </button>
+          </div>
         </div>
 
         <div className="relative mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -378,8 +396,10 @@ export default function ProfileCalculators({
                 </option>
               </select>
               <select
-                value={weightUnit}
-                onChange={(e) => setWeightUnit(e.target.value as WeightUnit)}
+                value={goals.weightUnit}
+                onChange={(e) =>
+                  onChangeWeightUnit(e.target.value as WeightUnit)
+                }
                 className="rounded-xl border border-white/[0.08] bg-black/40 px-2.5 py-2 text-sm text-white outline-none focus:border-emerald-500"
               >
                 <option value="kg" className="bg-zinc-900">
@@ -523,13 +543,15 @@ export default function ProfileCalculators({
                         <div>
                           <span className="text-zinc-500">Lean Body Mass</span>
                           <p className="tabular-nums font-bold text-emerald-400">
-                            {navyResult.leanMassKg} kg
+                            {fromKg(navyResult.leanMassKg, goals.weightUnit)}{" "}
+                            {goals.weightUnit}
                           </p>
                         </div>
                         <div>
                           <span className="text-zinc-500">Fat Mass</span>
                           <p className="tabular-nums font-bold text-zinc-200">
-                            {navyResult.fatMassKg} kg
+                            {fromKg(navyResult.fatMassKg, goals.weightUnit)}{" "}
+                            {goals.weightUnit}
                           </p>
                         </div>
                       </div>
@@ -640,7 +662,9 @@ export default function ProfileCalculators({
                     Healthy Weight Range
                   </p>
                   <p className="tabular-nums mt-1 text-xl font-extrabold text-violet-300">
-                    {bmiResult.healthyMinKg} – {bmiResult.healthyMaxKg} kg
+                    {fromKg(bmiResult.healthyMinKg, goals.weightUnit)} –{" "}
+                    {fromKg(bmiResult.healthyMaxKg, goals.weightUnit)}{" "}
+                    {goals.weightUnit}
                   </p>
                 </div>
               </div>

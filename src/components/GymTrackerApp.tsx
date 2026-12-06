@@ -26,8 +26,10 @@ import type {
   TrackerState,
   UserGoals,
   UserProfile,
+  WeightUnit,
   WorkoutLog,
 } from "@/types/tracker";
+import { convertTrackerWeights } from "@/lib/units";
 import type { AgentAction } from "@/lib/agent-types";
 import { WORKOUT_TEMPLATES } from "@/lib/presets";
 import { buildWaterPlan, formatSlotTime, slotMinutes } from "@/lib/water-plan";
@@ -65,6 +67,7 @@ import ProgressSettings from "./ProgressSettings";
 import AuthCloudModal from "./AuthCloudModal";
 import PwaInstallButton from "./PwaInstallButton";
 import ProfileCalculators from "./ProfileCalculators";
+import WeightUnitToggle from "./WeightUnitToggle";
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -346,7 +349,17 @@ export default function GymTrackerApp() {
   };
 
   const handleUpdateGoals = (goals: UserGoals) => {
-    setState((prev) => ({ ...prev, goals }));
+    setState((prev) => {
+      if (goals.weightUnit !== prev.goals.weightUnit) {
+        const converted = convertTrackerWeights(prev, goals.weightUnit);
+        return { ...converted, goals };
+      }
+      return { ...prev, goals };
+    });
+  };
+
+  const handleChangeWeightUnit = (nextUnit: WeightUnit) => {
+    setState((prev) => convertTrackerWeights(prev, nextUnit));
   };
 
   const handleUpdateProfile = (profile: UserProfile) => {
@@ -630,6 +643,11 @@ export default function GymTrackerApp() {
               </div>
 
               <div className="flex items-center gap-2">
+                <WeightUnitToggle
+                  unit={state.goals.weightUnit}
+                  onChange={handleChangeWeightUnit}
+                  compact
+                />
                 <PwaInstallButton />
                 <button
                   type="button"
@@ -682,6 +700,10 @@ export default function GymTrackerApp() {
 
             {/* Desktop Right Controls */}
             <div className="hidden items-center gap-2 lg:flex">
+              <WeightUnitToggle
+                unit={state.goals.weightUnit}
+                onChange={handleChangeWeightUnit}
+              />
               <PwaInstallButton />
 
               {!hasStarted ? (
@@ -775,6 +797,7 @@ export default function GymTrackerApp() {
             <WorkoutTracker
               workout={currentDay.workout}
               weightUnit={state.goals.weightUnit}
+              onChangeWeightUnit={handleChangeWeightUnit}
               onChangeWorkout={handleChangeWorkout}
             />
           )}
@@ -810,6 +833,7 @@ export default function GymTrackerApp() {
               selectedDate={selectedDate}
               currentBodyWeight={currentDay.bodyWeight}
               onSaveBodyWeight={handleSaveBodyWeight}
+              onChangeWeightUnit={handleChangeWeightUnit}
               onUpdateGoals={handleUpdateGoals}
               onImportState={setState}
               onResetAll={handleResetAll}
@@ -821,6 +845,7 @@ export default function GymTrackerApp() {
               state={state}
               currentBodyWeight={currentDay.bodyWeight}
               onSaveBodyWeight={handleSaveBodyWeight}
+              onChangeWeightUnit={handleChangeWeightUnit}
               onUpdateGoals={handleUpdateGoals}
               onUpdateProfile={handleUpdateProfile}
             />

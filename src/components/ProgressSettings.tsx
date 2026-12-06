@@ -11,12 +11,14 @@ import {
 } from "lucide-react";
 import type { TrackerState, UserGoals, WeightUnit } from "@/types/tracker";
 import { formatShortDate } from "@/lib/date";
+import WeightUnitToggle from "./WeightUnitToggle";
 
 interface ProgressSettingsProps {
   state: TrackerState;
   selectedDate: string;
   currentBodyWeight?: number | null;
   onSaveBodyWeight: (weight: number | null) => void;
+  onChangeWeightUnit: (unit: WeightUnit) => void;
   onUpdateGoals: (goals: UserGoals) => void;
   onImportState: (next: TrackerState) => void;
   onResetAll: () => void;
@@ -61,6 +63,7 @@ export default function ProgressSettings({
   selectedDate,
   currentBodyWeight,
   onSaveBodyWeight,
+  onChangeWeightUnit,
   onUpdateGoals,
   onImportState,
   onResetAll,
@@ -199,13 +202,20 @@ export default function ProgressSettings({
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-violet-500/[0.08] to-transparent"
           />
           <div className="relative">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 ring-1 ring-violet-500/25">
-                <Scale className="h-3.5 w-3.5" />
-              </span>
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-300">
-                Body Weight Log
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 ring-1 ring-violet-500/25">
+                  <Scale className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-300">
+                  Body Weight Log
+                </span>
+              </div>
+              <WeightUnitToggle
+                unit={state.goals.weightUnit}
+                onChange={onChangeWeightUnit}
+                compact
+              />
             </div>
             <p className="mt-2 text-xs text-zinc-400">
               Record your weigh-in for {formatShortDate(selectedDate)}.
@@ -502,12 +512,11 @@ export default function ProgressSettings({
             </label>
             <select
               value={goalForm.weightUnit}
-              onChange={(e) =>
-                setGoalForm({
-                  ...goalForm,
-                  weightUnit: e.target.value as WeightUnit,
-                })
-              }
+              onChange={(e) => {
+                const next = e.target.value as WeightUnit;
+                setGoalForm({ ...goalForm, weightUnit: next });
+                onChangeWeightUnit(next);
+              }}
               className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-emerald-500"
             >
               <option value="kg" className="bg-zinc-900">
