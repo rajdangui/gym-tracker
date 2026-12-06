@@ -1,8 +1,105 @@
 import type {
   ActivityLevel,
   BiologicalSex,
+  ClimateType,
   FitnessGoalType,
+  UserRegion,
 } from "@/types/tracker";
+
+export const REGION_PROFILES: Record<
+  UserRegion,
+  {
+    label: string;
+    bmiStandard: string;
+    useAsiaPacificBmi: boolean;
+    defaultClimate: ClimateType;
+    geneticsNote: string;
+    nutritionNote: string;
+    qolNote: string;
+  }
+> = {
+  south_asian: {
+    label: "India / South Asia",
+    bmiStandard: "WHO Asia-Pacific / ICMR (Normal 18.5–22.9)",
+    useAsiaPacificBmi: true,
+    defaultClimate: "hot_humid",
+    geneticsNote:
+      "South Asian genetics tend toward higher visceral fat at lower body weight; waist-to-height ratio & resistance training matter more than scale weight alone.",
+    nutritionNote:
+      "Traditional carb-heavy meals (rice, roti) often need intentional protein pairing (paneer, whey, eggs, chicken, dal + soy) and B12 / Vitamin D3 checks.",
+    qolNote:
+      "Hot/humid weather, air quality, and commute stress increase hydration needs (+400–600 ml/day) and make indoor/morning training + sleep recovery key.",
+  },
+  north_america: {
+    label: "USA / North America",
+    bmiStandard: "WHO Global (Normal 18.5–24.9)",
+    useAsiaPacificBmi: false,
+    defaultClimate: "temperate",
+    geneticsNote:
+      "Standard WHO BMI cutoffs (18.5–24.9) apply; track waist circumference alongside BMI to distinguish lean muscle mass from fat.",
+    nutritionNote:
+      "Watch hidden added sugars, liquid calories, and restaurant portion sizes; prioritize whole-food fiber (25–38g/day) and omega-3 intake.",
+    qolNote:
+      "Car-centric routines can lower daily NEAT — aim for an 8,000–10,000 step target and supplement Vitamin D3 during low-sunlight winters.",
+  },
+  europe: {
+    label: "Europe / UK",
+    bmiStandard: "WHO Global (Normal 18.5–24.9)",
+    useAsiaPacificBmi: false,
+    defaultClimate: "temperate",
+    geneticsNote:
+      "Standard WHO BMI cutoffs (18.5–24.9) apply; combine BMI with U.S. Navy Body Fat % for athletes.",
+    nutritionNote:
+      "Mediterranean/whole-food patterns work well; ensure adequate protein (1.6–2.0 g/kg) when cutting.",
+    qolNote:
+      "Seasonal daylight drops in autumn/winter affect energy & sleep — prioritize Vitamin D3 and consistent sleep timing.",
+  },
+  east_asia: {
+    label: "East / Southeast Asia",
+    bmiStandard: "WHO Asia-Pacific (Normal 18.5–22.9)",
+    useAsiaPacificBmi: true,
+    defaultClimate: "hot_humid",
+    geneticsNote:
+      "WHO Asia-Pacific cutoffs (Normal 18.5–22.9) better reflect metabolic risk across East & Southeast Asian populations.",
+    nutritionNote:
+      "Balance rice/noodle staples with lean protein and watch sodium in sauces/broths.",
+    qolNote:
+      "High humidity in summer/tropical zones increases sweat electrolyte loss; add electrolytes around intense sessions.",
+  },
+  other: {
+    label: "Other / Global",
+    bmiStandard: "WHO Global (Normal 18.5–24.9)",
+    useAsiaPacificBmi: false,
+    defaultClimate: "temperate",
+    geneticsNote:
+      "Uses standard WHO BMI guidelines; pair with waist and body fat % for personalized tracking.",
+    nutritionNote:
+      "Aim for 1.6–2.2 g/kg protein for muscle retention and 25–35g daily fiber.",
+    qolNote:
+      "Adjust daily water intake and sleep targets based on local climate and work schedule.",
+  },
+};
+
+export const CLIMATE_PROFILES: Record<
+  ClimateType,
+  { label: string; waterBonusMl: number; tip: string }
+> = {
+  hot_humid: {
+    label: "Hot & Humid",
+    waterBonusMl: 500,
+    tip: "+500 ml/day extra hydration & electrolytes recommended for sweat loss.",
+  },
+  temperate: {
+    label: "Temperate / Mild",
+    waterBonusMl: 0,
+    tip: "Standard baseline hydration (~35 ml/kg body weight + workout sweat).",
+  },
+  cold_dry: {
+    label: "Cold / Dry / AC",
+    waterBonusMl: 200,
+    tip: "Cold/dry air & indoor heating increase respiratory fluid loss (+200 ml/day); keep Vitamin D3 topped up.",
+  },
+};
 
 export const ACTIVITY_MULTIPLIERS: Record<
   ActivityLevel,
@@ -171,29 +268,42 @@ export function calculateMifflinStJeor(params: {
 }
 
 /**
- * WHO Body Mass Index (BMI)
+ * WHO / Asia-Pacific Body Mass Index (BMI)
  */
-export function calculateBMI(weightKg: number, heightCm: number): {
+export function calculateBMI(
+  weightKg: number,
+  heightCm: number,
+  region?: UserRegion | null
+): {
   bmi: number;
   category: string;
   healthyMinKg: number;
   healthyMaxKg: number;
+  standardLabel: string;
 } | null {
   if (weightKg <= 0 || heightCm <= 0) return null;
   const heightM = heightCm / 100;
   const bmi = Math.round((weightKg / (heightM * heightM)) * 10) / 10;
 
+  const asiaPacific = region ? REGION_PROFILES[region]?.useAsiaPacificBmi : false;
+  const normalMax = asiaPacific ? 23 : 25;
+  const overweightMax = asiaPacific ? 25 : 30;
+  const healthyMaxBmi = asiaPacific ? 22.9 : 24.9;
+
   let category = "Normal";
   if (bmi < 18.5) category = "Underweight";
-  else if (bmi < 25) category = "Normal";
-  else if (bmi < 30) category = "Overweight";
+  else if (bmi < normalMax) category = "Normal";
+  else if (bmi < overweightMax) category = "Overweight";
   else category = "Obese";
 
   return {
     bmi,
     category,
     healthyMinKg: Math.round(18.5 * heightM * heightM * 10) / 10,
-    healthyMaxKg: Math.round(24.9 * heightM * heightM * 10) / 10,
+    healthyMaxKg: Math.round(healthyMaxBmi * heightM * heightM * 10) / 10,
+    standardLabel: asiaPacific
+      ? "WHO Asia-Pacific / ICMR (18.5–22.9)"
+      : "WHO Global (18.5–24.9)",
   };
 }
 

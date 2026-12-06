@@ -14,6 +14,8 @@ export const EMPTY_PROFILE: UserProfile = {
   neckCm: null,
   waistCm: null,
   hipCm: null,
+  region: null,
+  climate: null,
 };
 
 export const EMPTY_GOALS: UserGoals = {

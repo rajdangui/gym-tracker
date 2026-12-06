@@ -48,6 +48,15 @@ export type ActivityLevel =
 
 export type FitnessGoalType = "lose" | "maintain" | "gain";
 
+export type UserRegion =
+  | "south_asian"
+  | "north_america"
+  | "europe"
+  | "east_asia"
+  | "other";
+
+export type ClimateType = "hot_humid" | "temperate" | "cold_dry";
+
 export interface UserProfile {
   name: string | null;
   age: number | null;
@@ -58,6 +67,8 @@ export interface UserProfile {
   neckCm: number | null;
   waistCm: number | null;
   hipCm: number | null;
+  region?: UserRegion | null;
+  climate?: ClimateType | null;
 }
 
 export interface ExerciseSet {

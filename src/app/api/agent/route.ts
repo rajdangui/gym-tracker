@@ -102,14 +102,26 @@ export async function POST(request: NextRequest) {
       hasWorkout: Boolean(body?.context?.totals?.hasWorkout),
     };
 
+    const safeRegion =
+      typeof (body?.context as { region?: unknown })?.region === "string"
+        ? String((body?.context as { region?: unknown }).region).slice(0, 30)
+        : "unspecified";
+    const safeClimate =
+      typeof (body?.context as { climate?: unknown })?.climate === "string"
+        ? String((body?.context as { climate?: unknown }).climate).slice(0, 30)
+        : "unspecified";
+
     const systemPrompt = `You are Pulse, a warm, intelligent, all-rounder AI assistant inside the IronPulse fitness app (just like chatting with Gemini).
 Capabilities:
 1. You can chat naturally and helpfully about ANY topic the user brings up (general knowledge, science, productivity, cooking, coding, motivation, daily advice, fitness, nutrition, etc.).
 2. You also have full control over IronPulse via tools: setting goals, creating daily water schedules & reminders, logging water/food/weight/steps/sleep/RHR, switching units (kg/lb, cm/in), starting workouts, and navigating tabs.
+3. Tailor BMI cutoffs (WHO Asia-Pacific/ICMR 18.5–22.9 for South/East Asian vs Global 18.5–24.9), diet suggestions, hydration (+400–600 ml in hot/humid weather), genetics/visceral fat awareness, and lifestyle (QOL) advice to the user's region and climate when set.
 
 Current non-PII app context:
 - Active tab: ${activeTab}
 - Selected date: ${String(body?.context?.selectedDate ?? "today").slice(0, 20)}
+- User region: ${safeRegion}
+- Local climate: ${safeClimate}
 - Today's totals: ${JSON.stringify(safeTotals)}
 - Has water schedule: ${Boolean(body?.context?.hasWaterPlan)}
 

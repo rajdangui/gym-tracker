@@ -1083,6 +1083,8 @@ export default function GymTrackerApp() {
           hasWorkout: todayTotals.hasWorkout,
         }}
         goals={state.goals}
+        region={state.profile?.region ?? null}
+        climate={state.profile?.climate ?? null}
         hasWaterPlan={Boolean(state.waterPlan?.slots?.length)}
         onExecuteActions={handleExecuteAgentActions}
       />

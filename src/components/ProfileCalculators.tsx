@@ -7,6 +7,7 @@ import {
   Check,
   Dumbbell,
   Flame,
+  Globe,
   PlayCircle,
   Scale,
   ShieldCheck,
@@ -15,15 +16,19 @@ import {
 import type {
   ActivityLevel,
   BiologicalSex,
+  ClimateType,
   FitnessGoalType,
   LengthUnit,
   TrackerState,
   UserGoals,
   UserProfile,
+  UserRegion,
   WeightUnit,
 } from "@/types/tracker";
 import {
   ACTIVITY_MULTIPLIERS,
+  CLIMATE_PROFILES,
+  REGION_PROFILES,
   calculateBMI,
   calculateMifflinStJeor,
   calculateNavyBodyFat,
@@ -94,6 +99,8 @@ export default function ProfileCalculators({
   const [fitnessGoal, setFitnessGoal] = useState<FitnessGoalType | "">(
     profile.fitnessGoal ?? ""
   );
+  const [region, setRegion] = useState<UserRegion | "">(profile.region ?? "");
+  const [climate, setClimate] = useState<ClimateType | "">(profile.climate ?? "");
   const [weightInput, setWeightInput] = useState(
     typeof currentBodyWeight === "number" && currentBodyWeight > 0
       ? String(currentBodyWeight)
@@ -209,6 +216,8 @@ export default function ProfileCalculators({
       neckCm: nVal !== null ? Math.round(toCm(nVal, lengthUnit) * 10) / 10 : null,
       waistCm: wVal !== null ? Math.round(toCm(wVal, lengthUnit) * 10) / 10 : null,
       hipCm: hpVal !== null ? Math.round(toCm(hpVal, lengthUnit) * 10) / 10 : null,
+      region: region || null,
+      climate: climate || null,
     };
     onUpdateProfile(nextProfile);
 
@@ -266,7 +275,9 @@ export default function ProfileCalculators({
       : null;
 
   const bmiResult =
-    weightKg && heightCmVal ? calculateBMI(weightKg, heightCmVal) : null;
+    weightKg && heightCmVal
+      ? calculateBMI(weightKg, heightCmVal, region || null)
+      : null;
 
   const oneRmResult =
     parsedNum(liftWeight) && parsedNum(liftReps)
@@ -551,7 +562,110 @@ export default function ProfileCalculators({
               </select>
             </div>
           </div>
+
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
+              Location / Region
+            </label>
+            <select
+              value={region}
+              onChange={(e) => {
+                const next = e.target.value as UserRegion | "";
+                setRegion(next);
+                if (next && !climate) {
+                  setClimate(REGION_PROFILES[next].defaultClimate);
+                }
+              }}
+              className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+            >
+              <option value="" className="bg-zinc-900">
+                Select region...
+              </option>
+              {(Object.keys(REGION_PROFILES) as UserRegion[]).map((key) => (
+                <option key={key} value={key} className="bg-zinc-900">
+                  {REGION_PROFILES[key].label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium text-zinc-400">
+              Local Weather / Climate
+            </label>
+            <select
+              value={climate}
+              onChange={(e) => setClimate(e.target.value as ClimateType | "")}
+              className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+            >
+              <option value="" className="bg-zinc-900">
+                Select climate...
+              </option>
+              {(Object.keys(CLIMATE_PROFILES) as ClimateType[]).map((key) => (
+                <option key={key} value={key} className="bg-zinc-900">
+                  {CLIMATE_PROFILES[key].label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {(region || climate) && (
+          <div className="relative mt-4 rounded-2xl border border-sky-500/20 bg-sky-500/[0.06] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-sky-300">
+                <Globe className="h-4 w-4 shrink-0" />
+                <span>
+                  Regional Genetics, Climate &amp; Lifestyle Profile
+                </span>
+              </div>
+              {region && (
+                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200">
+                  {REGION_PROFILES[region].bmiStandard}
+                </span>
+              )}
+            </div>
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 text-xs text-zinc-300 sm:grid-cols-3">
+              {region && (
+                <>
+                  <div className="rounded-xl bg-black/35 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      Genetics &amp; Body Comp
+                    </p>
+                    <p className="mt-1 leading-relaxed text-zinc-300">
+                      {REGION_PROFILES[region].geneticsNote}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-black/35 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      Diet &amp; Micronutrients
+                    </p>
+                    <p className="mt-1 leading-relaxed text-zinc-300">
+                      {REGION_PROFILES[region].nutritionNote}
+                    </p>
+                  </div>
+                </>
+              )}
+              <div className="rounded-xl bg-black/35 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                  Weather &amp; QOL
+                </p>
+                <p className="mt-1 leading-relaxed text-zinc-300">
+                  {climate
+                    ? CLIMATE_PROFILES[climate].tip
+                    : region
+                    ? REGION_PROFILES[region].qolNote
+                    : ""}
+                </p>
+                {region && climate && (
+                  <p className="mt-1.5 text-[11px] text-zinc-400">
+                    {REGION_PROFILES[region].qolNote}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </form>
 
       {/* Certified Fitness Calculators */}
@@ -792,7 +906,7 @@ export default function ProfileCalculators({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border border-white/[0.06] bg-black/35 p-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                    Your BMI (WHO)
+                    Your BMI ({bmiResult.standardLabel})
                   </p>
                   <p className="tabular-nums mt-1 text-3xl font-extrabold text-white">
                     {bmiResult.bmi}

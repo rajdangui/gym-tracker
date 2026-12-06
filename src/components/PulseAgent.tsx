@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { NavTab, UserGoals } from "@/types/tracker";
+import type { ClimateType, NavTab, UserGoals, UserRegion } from "@/types/tracker";
 import { type AgentAction, describeAction } from "@/lib/agent-types";
 
 interface ChatMessage {
@@ -32,6 +32,8 @@ interface PulseAgentProps {
     hasWorkout: boolean;
   };
   goals: UserGoals;
+  region?: UserRegion | null;
+  climate?: ClimateType | null;
   hasWaterPlan: boolean;
   onExecuteActions: (actions: AgentAction[]) => void;
 }
@@ -119,6 +121,8 @@ export default function PulseAgent({
   selectedDate,
   totals,
   goals,
+  region,
+  climate,
   hasWaterPlan,
   onExecuteActions,
 }: PulseAgentProps) {
@@ -191,6 +195,8 @@ export default function PulseAgent({
             selectedDate,
             totals,
             goals,
+            region: region ?? null,
+            climate: climate ?? null,
             hasWaterPlan,
           },
         }),
