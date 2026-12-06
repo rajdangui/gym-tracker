@@ -1,4 +1,4 @@
-import type { MealCategory, NavTab } from "@/types/tracker";
+import type { LengthUnit, MealCategory, NavTab, WeightUnit } from "@/types/tracker";
 import { buildWaterPlan, formatSlotTime } from "./water-plan";
 
 export interface GoalPatch {
@@ -31,6 +31,17 @@ export type AgentAction =
       fat: number;
     }
   | { type: "log_body_weight"; weight: number }
+  | {
+      type: "log_wellness";
+      steps?: number;
+      sleepHours?: number;
+      restingHr?: number;
+    }
+  | {
+      type: "set_units";
+      weightUnit?: WeightUnit;
+      lengthUnit?: LengthUnit;
+    }
   | {
       type: "start_workout";
       templateId?: string;
@@ -127,6 +138,29 @@ export function sanitizeToolCall(
       const weight = num(a.weight, 20, 400);
       return weight !== undefined ? { type: "log_body_weight", weight } : null;
     }
+    case "log_wellness": {
+      const steps = num(a.steps, 1, 150000);
+      const sleepHours = num(a.sleepHours, 0.5, 24);
+      const restingHr = num(a.restingHr, 30, 220);
+      if (steps === undefined && sleepHours === undefined && restingHr === undefined) {
+        return null;
+      }
+      return {
+        type: "log_wellness",
+        steps: steps !== undefined ? Math.round(steps) : undefined,
+        sleepHours:
+          sleepHours !== undefined ? Math.round(sleepHours * 10) / 10 : undefined,
+        restingHr: restingHr !== undefined ? Math.round(restingHr) : undefined,
+      };
+    }
+    case "set_units": {
+      const weightUnit =
+        a.weightUnit === "kg" || a.weightUnit === "lb" ? a.weightUnit : undefined;
+      const lengthUnit =
+        a.lengthUnit === "cm" || a.lengthUnit === "in" ? a.lengthUnit : undefined;
+      if (!weightUnit && !lengthUnit) return null;
+      return { type: "set_units", weightUnit, lengthUnit };
+    }
     case "start_workout": {
       const templateId =
         typeof a.templateId === "string" &&
@@ -197,6 +231,19 @@ export function describeAction(a: AgentAction): string {
       return `Log ${a.name} (${a.calories} kcal · P${a.protein} C${a.carbs} F${a.fat}) to ${a.meal}`;
     case "log_body_weight":
       return `Log body weight: ${a.weight}`;
+    case "log_wellness": {
+      const parts: string[] = [];
+      if (a.steps !== undefined) parts.push(`${a.steps.toLocaleString()} steps`);
+      if (a.sleepHours !== undefined) parts.push(`${a.sleepHours}h sleep`);
+      if (a.restingHr !== undefined) parts.push(`${a.restingHr} bpm RHR`);
+      return `Log wellness: ${parts.join(", ")}`;
+    }
+    case "set_units": {
+      const parts: string[] = [];
+      if (a.weightUnit) parts.push(`weight to ${a.weightUnit}`);
+      if (a.lengthUnit) parts.push(`length to ${a.lengthUnit}`);
+      return `Switch units: ${parts.join(", ")}`;
+    }
     case "start_workout":
       return a.templateId
         ? `Start a ${a.templateId === "fullbody" ? "full body" : a.templateId} workout`
@@ -323,6 +370,35 @@ export const AGENT_TOOLS = [
               required: ["name"],
             },
           },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "log_wellness",
+      description: "Log daily steps, sleep hours, or resting heart rate.",
+      parameters: {
+        type: "object",
+        properties: {
+          steps: { type: "number" },
+          sleepHours: { type: "number" },
+          restingHr: { type: "number" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "set_units",
+      description: "Switch app weight units (kg/lb) or length units (cm/in).",
+      parameters: {
+        type: "object",
+        properties: {
+          weightUnit: { type: "string", enum: ["kg", "lb"] },
+          lengthUnit: { type: "string", enum: ["cm", "in"] },
         },
       },
     },

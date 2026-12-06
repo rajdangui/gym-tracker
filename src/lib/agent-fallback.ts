@@ -192,14 +192,52 @@ export function runLocalAgentFallback(
     }
   }
 
-  // 8. Navigation
+  // 8. Unit switching (kg/lb, cm/in)
+  if (/\b(switch|change|use|convert|set)\b.*\b(kg|kgs|kilograms?|lb|lbs|pounds?|cm|cms|centimeters?|inch|inches|in)\b/.test(lower)) {
+    const weightUnit = /\b(lb|lbs|pounds?)\b/.test(lower)
+      ? "lb"
+      : /\b(kg|kgs|kilograms?)\b/.test(lower)
+      ? "kg"
+      : undefined;
+    const lengthUnit = /\b(inch|inches|in)\b/.test(lower)
+      ? "in"
+      : /\b(cm|cms|centimeters?)\b/.test(lower)
+      ? "cm"
+      : undefined;
+    if (weightUnit || lengthUnit) {
+      actions.push({ type: "set_units", weightUnit, lengthUnit });
+      return {
+        reply: "Ready to update your units (all existing numbers will convert automatically). Confirm below!",
+        actions,
+      };
+    }
+  }
+
+  // 9. Wellness logging (steps, sleep, resting HR)
+  const stepsMatch = lower.match(/(\d{3,6})\s*steps?\b/i);
+  const sleepMatch = lower.match(/(?:slept|sleep)\s*(?:for)?\s*(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)?/i);
+  const rhrMatch = lower.match(/(?:resting\s*hr|heart\s*rate|rhr|bpm)\s*(?:is|at|:)?\s*(\d{2,3})/i);
+  if (stepsMatch || sleepMatch || rhrMatch) {
+    const steps = stepsMatch ? Number(stepsMatch[1]) : undefined;
+    const sleepHours = sleepMatch ? Number(sleepMatch[1]) : undefined;
+    const restingHr = rhrMatch ? Number(rhrMatch[1]) : undefined;
+    actions.push({ type: "log_wellness", steps, sleepHours, restingHr });
+    return {
+      reply: "Got those wellness stats ready! Tap Confirm to save them for today.",
+      actions,
+    };
+  }
+
+  // 10. Navigation
   if (/\b(open|go\s+to|show|switch\s+to)\b/.test(lower)) {
     const tabMap: Array<[RegExp, NavTab]> = [
       [/\boverview|home|dashboard\b/, "overview"],
       [/\bworkout|gym|lift\b/, "workout"],
       [/\bcalor|food|meal|macro\b/, "calories"],
       [/\bwater|hydrat\b/, "water"],
-      [/\bprogress|goal|weight|setting\b/, "progress"],
+      [/\bprogress|goal|weight|steps|sleep\b/, "progress"],
+      [/\bprofile|calculator|bmi|body\s*fat|tdee|1rm\b/, "profile"],
+      [/\bsetting|sync|account|backup\b/, "settings"],
     ];
     for (const [re, tab] of tabMap) {
       if (re.test(lower)) {
@@ -212,9 +250,31 @@ export function runLocalAgentFallback(
     }
   }
 
+  // 11. Conversational greetings & general fitness Q&A
+  if (/^(hi|hello|hey|yo|sup|good\s*(morning|afternoon|evening))\b/.test(lower)) {
+    return {
+      reply:
+        "Hey! Great to see you. How's your day going? Ask me anything—from general questions, meal ideas, and training science to setting up your water reminders or logging a workout!",
+      actions: [],
+    };
+  }
+  if (/\b(thank|thanks|thx|awesome|cool|nice)\b/.test(lower) && lower.length < 40) {
+    return {
+      reply: "Anytime! Let me know whenever you want to chat or update anything in the app.",
+      actions: [],
+    };
+  }
+  if (/\b(protein|creatine|fat\s*loss|muscle|hypertrophy|progressive\s*overload|sleep|recovery)\b/.test(lower)) {
+    return {
+      reply:
+        "Great question! For muscle growth & recovery, aim for ~1.6–2.2g of protein per kg of body weight, 7–9 hours of sleep, progressive overload (adding reps or weight over time), and steady hydration. Want me to calculate and apply your exact targets in Profile or set up a workout?",
+      actions: [],
+    };
+  }
+
   return {
     reply:
-      "I'm Pulse, your fitness assistant! Try asking me things like:\n• \"I drink 3L water every day, remind me on proper times\"\n• \"I ate 2 eggs and toast for breakfast\"\n• \"Start a push day workout\"\n• \"Set my calorie goal to 2200 kcal and 160g protein\"",
+      "I'm Pulse, your all-rounder AI assistant! You can chat with me about anything or ask me to control the app, like:\n• \"I drink 3L water every day, remind me on proper times\"\n• \"I ate 2 eggs and toast for breakfast\"\n• \"Log 8500 steps and 7.5 hours sleep\"\n• \"Switch units to lbs and inches\"\n• \"Start a push day workout\"",
     actions: [],
   };
 }

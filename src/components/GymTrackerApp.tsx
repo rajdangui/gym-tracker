@@ -454,6 +454,28 @@ export default function GymTrackerApp() {
         case "log_body_weight":
           handleSaveBodyWeight(action.weight);
           break;
+        case "log_wellness":
+          updateCurrentDay((day) => ({
+            ...day,
+            steps: action.steps !== undefined ? action.steps : day.steps,
+            sleepHours:
+              action.sleepHours !== undefined
+                ? action.sleepHours
+                : day.sleepHours,
+            restingHr:
+              action.restingHr !== undefined
+                ? action.restingHr
+                : day.restingHr,
+          }));
+          break;
+        case "set_units":
+          if (action.weightUnit) {
+            handleChangeWeightUnit(action.weightUnit);
+          }
+          if (action.lengthUnit) {
+            handleChangeLengthUnit(action.lengthUnit);
+          }
+          break;
         case "start_workout": {
           if (action.templateId) {
             const tpl = WORKOUT_TEMPLATES.find(

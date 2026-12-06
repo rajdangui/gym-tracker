@@ -197,6 +197,8 @@ export default function PulseAgent({
         content:
           typeof data?.reply === "string"
             ? data.reply
+            : typeof data?.error === "string"
+            ? data.error
             : "I'm ready to help! What would you like to do?",
         actions: actions.length > 0 ? actions : undefined,
         actionStatus: actions.length > 0 ? "pending" : undefined,
@@ -290,7 +292,7 @@ export default function PulseAgent({
                     Pulse AI Coach
                   </h3>
                   <p className="text-[11px] text-emerald-400">
-                    Controls workouts, water &amp; calories
+                    All-rounder AI · Chats &amp; controls the app
                   </p>
                 </div>
               </div>
