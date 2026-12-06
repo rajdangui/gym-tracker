@@ -198,18 +198,28 @@ export default function PwaInstallButton({
                 </a>
               </div>
             ) : platform === "ios" ? (
-              <ol className="mt-4 list-decimal space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 pl-8 text-xs text-zinc-200">
-                <li>
-                  Tap the <strong>Share</strong> icon (square with up-arrow) in
-                  Safari&apos;s toolbar.
-                </li>
-                <li>
-                  Scroll down and tap <strong>Add to Home Screen</strong>.
-                </li>
-                <li>
-                  Tap <strong>Add</strong> in the top-right corner.
-                </li>
-              </ol>
+              <div className="mt-4 space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 text-xs text-zinc-200">
+                <p className="font-semibold text-amber-300">
+                  Use Safari (not Chrome or in-app browsers) so iPhone installs it as a full-screen app instead of a browser shortcut:
+                </p>
+                <ol className="list-decimal space-y-2 pl-4">
+                  <li>
+                    Open <strong>gym-tracker-xi-umber.vercel.app</strong> in{" "}
+                    <strong>Safari</strong>.
+                  </li>
+                  <li>
+                    Tap the <strong>Share</strong> icon (square with up-arrow) in
+                    Safari&apos;s toolbar.
+                  </li>
+                  <li>
+                    Scroll down and tap <strong>Add to Home Screen</strong>.
+                  </li>
+                  <li>
+                    Make sure <strong>Open as Web App</strong> is toggled{" "}
+                    <strong>ON</strong>, then tap <strong>Add</strong>.
+                  </li>
+                </ol>
+              </div>
             ) : platform === "mac-safari" ? (
               <ol className="mt-4 list-decimal space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 pl-8 text-xs text-zinc-200">
                 <li>

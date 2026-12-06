@@ -1,4 +1,4 @@
-const CACHE_NAME = "ironpulse-pwa-v21";
+const CACHE_NAME = "ironpulse-pwa-v22";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
@@ -11,7 +11,15 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_URLS.map((url) =>
+            fetch(url, { cache: "no-cache" }).then((res) => {
+              if (res.ok) return cache.put(url, res);
+            })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
