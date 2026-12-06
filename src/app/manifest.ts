@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "IronPulse — Gym, Water & Calorie Tracker",
+    name: "IronPulse",
     short_name: "IronPulse",
     description:
       "All-in-one fitness tracker for gym workouts, sets, rest timers, water intake, calories, macros, and cloud sync.",

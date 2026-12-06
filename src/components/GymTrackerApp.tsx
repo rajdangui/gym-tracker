@@ -156,6 +156,8 @@ const MOBILE_DOCK_TABS: NavTab[] = [
 
 export default function GymTrackerApp() {
   const [mounted, setMounted] = useState(false);
+  const [splashFading, setSplashFading] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
   const [dateJumpOpen, setDateJumpOpen] = useState(false);
@@ -597,14 +599,24 @@ export default function GymTrackerApp() {
   const hasStarted = hasAnyTrackerData(state);
   const isToday = selectedDate === getTodayKey();
 
+  useEffect(() => {
+    if (!mounted) return;
+    const fadeTimer = window.setTimeout(() => setSplashFading(true), 750);
+    const hideTimer = window.setTimeout(() => setShowSplash(false), 1100);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, [mounted]);
+
   if (!mounted) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-zinc-400">
-        <div className="glass-card flex items-center gap-3 rounded-2xl px-5 py-3.5 text-sm font-medium">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950">
-            <Dumbbell className="h-4 w-4 animate-pulse" />
+      <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#060609]">
+        <div className="relative flex items-center justify-center">
+          <span className="animate-splash-ring absolute h-24 w-24 rounded-3xl border border-emerald-400/50" />
+          <div className="animate-splash-logo relative flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-400 via-teal-400 to-cyan-500 text-zinc-950 shadow-[0_0_50px_rgba(52,211,153,0.55)]">
+            <Dumbbell className="h-10 w-10 stroke-[2.3]" />
           </div>
-          <span className="text-zinc-200">Loading IronPulse...</span>
         </div>
       </div>
     );
@@ -612,6 +624,21 @@ export default function GymTrackerApp() {
 
   return (
     <div className="min-h-screen text-zinc-100">
+      {showSplash && (
+        <div
+          aria-hidden="true"
+          className={`fixed inset-0 z-[120] flex items-center justify-center bg-[#060609] transition-opacity duration-350 ${
+            splashFading ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <div className="relative flex items-center justify-center">
+            <span className="animate-splash-ring absolute h-24 w-24 rounded-3xl border border-emerald-400/50" />
+            <div className="animate-splash-logo relative flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-400 via-teal-400 to-cyan-500 text-zinc-950 shadow-[0_0_50px_rgba(52,211,153,0.55)]">
+              <Dumbbell className="h-10 w-10 stroke-[2.3]" />
+            </div>
+          </div>
+        </div>
+      )}
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] flex-col border-r border-white/[0.06] bg-[#08080c]/90 p-5 backdrop-blur-xl lg:flex">
         {/* Brand */}

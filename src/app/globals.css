@@ -210,6 +210,40 @@ a {
   transform: scale(0.985);
 }
 
+@keyframes splashLogoPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(14px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashRingExpand {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.animate-splash-logo {
+  animation: splashLogoPop 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-splash-ring {
+  animation: splashRingExpand 1100ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-view-in,
   .animate-pulse-float,
