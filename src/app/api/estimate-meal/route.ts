@@ -22,21 +22,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const mistralKey = process.env.MISTRAL_API_KEY;
     const gatewayToken =
       process.env.AI_GATEWAY_API_KEY ||
       request.headers.get("x-vercel-oidc-token") ||
       process.env.VERCEL_OIDC_TOKEN;
 
-    if (gatewayToken) {
+    const endpoint = mistralKey
+      ? "https://api.mistral.ai/v1/chat/completions"
+      : gatewayToken
+      ? AI_GATEWAY_URL
+      : null;
+    const authToken = mistralKey || gatewayToken;
+    const model = mistralKey ? "mistral-small-latest" : DEFAULT_GATEWAY_MODEL;
+    const providerName = mistralKey ? "mistral" : "ai-gateway";
+
+    if (endpoint && authToken) {
       try {
-        const aiRes = await fetch(AI_GATEWAY_URL, {
+        const aiRes = await fetch(endpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${gatewayToken}`,
+            Authorization: `Bearer ${authToken}`,
           },
           body: JSON.stringify({
-            model: DEFAULT_GATEWAY_MODEL,
+            model,
             temperature: 0.2,
             response_format: { type: "json_object" },
             messages: [
@@ -64,7 +74,7 @@ export async function POST(request: NextRequest) {
             >;
             if (typeof parsed.calories === "number" && parsed.calories > 0) {
               emitApiMetric("meal_estimate.requests", 1, {
-                provider: "ai-gateway",
+                provider: providerName,
               });
               emitApiMetric(
                 "meal_estimate.duration_ms",
