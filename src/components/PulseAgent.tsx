@@ -145,6 +145,7 @@ export default function PulseAgent({
   const [promptIdx, setPromptIdx] = useState(0);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
@@ -171,6 +172,14 @@ export default function PulseAgent({
   }, [messages, open]);
 
   useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const id = window.setInterval(() => {
+      setCooldownSec((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownSec]);
+
+  useEffect(() => {
     const id = window.setInterval(() => {
       setPromptIdx((i) => (i + 1) % 2);
     }, 8000);
@@ -182,7 +191,7 @@ export default function PulseAgent({
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || cooldownSec > 0) return;
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -255,6 +264,7 @@ export default function PulseAgent({
       ]);
     } finally {
       setSending(false);
+      setCooldownSec(5);
     }
   };
 
@@ -427,13 +437,22 @@ export default function PulseAgent({
                 <button
                   key={s}
                   type="button"
+                  disabled={sending || cooldownSec > 0}
                   onClick={() => sendMessage(s)}
-                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-white"
+                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-white disabled:opacity-40"
                 >
                   {s}
                 </button>
               ))}
             </div>
+
+            {(sending || cooldownSec > 0) && (
+              <div className="border-t border-white/[0.05] bg-black/30 px-4 py-1 text-[11px] font-medium text-zinc-400">
+                {sending
+                  ? "Pulse is thinking..."
+                  : `Cooldown: wait ${cooldownSec}s before sending next message`}
+              </div>
+            )}
 
             {/* Input Form */}
             <form
@@ -447,16 +466,28 @@ export default function PulseAgent({
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Pulse to set goals, water slots, log meals..."
+                placeholder={
+                  sending
+                    ? "Waiting for Pulse..."
+                    : cooldownSec > 0
+                    ? `Wait ${cooldownSec}s...`
+                    : "Ask Pulse to set goals, water slots, log meals..."
+                }
                 className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/50 px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
               />
               <button
                 type="submit"
-                disabled={sending || !input.trim()}
+                disabled={sending || cooldownSec > 0 || !input.trim()}
                 aria-label="Send message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-zinc-950 transition hover:brightness-105 disabled:opacity-40"
+                className="tabular-nums flex h-10 min-w-[2.5rem] shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-2 text-xs font-extrabold text-zinc-950 transition hover:brightness-105 disabled:opacity-40"
               >
-                <Send className="h-4 w-4" />
+                {sending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : cooldownSec > 0 ? (
+                  <span>{cooldownSec}s</span>
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
               </button>
             </form>
           </div>
