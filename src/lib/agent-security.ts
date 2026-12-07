@@ -99,7 +99,7 @@ export function sanitizeMessages(raw: unknown): SafeChatMessage[] {
     const text = msg.content
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
       .trim()
-      .slice(0, 1500);
+      .slice(0, 4000);
 
     if (text.length > 0) {
       clean.push({ role: msg.role, content: text });

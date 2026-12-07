@@ -144,26 +144,41 @@ Security & Safety Rules:
       request.headers.get("x-vercel-oidc-token") ||
       process.env.VERCEL_OIDC_TOKEN;
 
-    // 3. Primary: Use MISTRAL_API_KEY if provided, otherwise Vercel AI Gateway
-    const endpoint = mistralKey
-      ? "https://api.mistral.ai/v1/chat/completions"
-      : gatewayToken
-      ? AI_GATEWAY_URL
-      : null;
-    const authToken = mistralKey || gatewayToken;
-    const model = mistralKey ? "mistral-small-latest" : DEFAULT_GATEWAY_MODEL;
-    const providerLabel = mistralKey ? "mistral" : "ai-gateway";
+    // 3. Try Vercel AI Gateway first, then Mistral as fallback
+    const candidates: Array<{
+      provider: string;
+      endpoint: string;
+      token: string;
+      model: string;
+    }> = [];
 
-    if (endpoint && authToken) {
+    if (gatewayToken) {
+      candidates.push({
+        provider: "ai-gateway",
+        endpoint: AI_GATEWAY_URL,
+        token: gatewayToken,
+        model: DEFAULT_GATEWAY_MODEL,
+      });
+    }
+    if (mistralKey) {
+      candidates.push({
+        provider: "mistral",
+        endpoint: "https://api.mistral.ai/v1/chat/completions",
+        token: mistralKey,
+        model: "mistral-small-latest",
+      });
+    }
+
+    for (const candidate of candidates) {
       try {
-        const aiRes = await fetch(endpoint, {
+        const aiRes = await fetch(candidate.endpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${authToken}`,
+            Authorization: `Bearer ${candidate.token}`,
           },
           body: JSON.stringify({
-            model,
+            model: candidate.model,
             temperature: 0.5,
             tools: AGENT_TOOLS,
             tool_choice: "auto",
@@ -175,7 +190,7 @@ Security & Safety Rules:
               })),
             ],
           }),
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(15000),
         });
 
         if (aiRes.status === 429) {
@@ -205,21 +220,21 @@ Security & Safety Rules:
 
           emitApiMetric("agent.requests", 1, {
             outcome: "success",
-            provider: providerLabel,
+            provider: candidate.provider,
           });
           emitApiMetric(
             "agent.duration_ms",
             Math.round(performance.now() - startedAt),
-            { provider: providerLabel }
+            { provider: candidate.provider }
           );
           return NextResponse.json({
             reply: replyText,
             actions,
-            provider: providerLabel,
+            provider: candidate.provider,
           });
         }
       } catch {
-        // Fall through to local fallback
+        // Try next provider or fall through to local fallback
       }
     }
 

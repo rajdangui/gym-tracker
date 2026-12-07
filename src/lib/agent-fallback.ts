@@ -1,6 +1,133 @@
-import type { MealCategory, NavTab } from "@/types/tracker";
+import type {
+  MealCategory,
+  MuscleGroup,
+  NavTab,
+  WeekdayKey,
+  WeeklyPlanDay,
+  WeeklyPlanExercise,
+} from "@/types/tracker";
 import type { AgentAction, GoalPatch } from "./agent-types";
 import { estimateMealLocally } from "./nutrition-db";
+
+const DAY_ALIASES: Array<{ key: WeekdayKey; re: RegExp }> = [
+  { key: "mon", re: /\b(?:mon(?:day)?|day\s*1)\b/i },
+  { key: "tue", re: /\b(?:tue(?:sday)?|day\s*2)\b/i },
+  { key: "wed", re: /\b(?:wed(?:nesday)?|day\s*3)\b/i },
+  { key: "thu", re: /\b(?:thu(?:rsday)?|day\s*4)\b/i },
+  { key: "fri", re: /\b(?:fri(?:day)?|day\s*5)\b/i },
+  { key: "sat", re: /\b(?:sat(?:urday)?|day\s*6)\b/i },
+  { key: "sun", re: /\b(?:sun(?:day)?|day\s*7)\b/i },
+];
+
+function inferMuscleGroup(name: string): MuscleGroup {
+  const n = name.toLowerCase();
+  if (/bench|chest|fly|pec|push[\s-]*up|dip/.test(n)) return "Chest";
+  if (/row|pull[\s-]*up|chin|pulldown|lat|deadlift|back/.test(n)) return "Back";
+  if (/squat|leg|lunge|rdl|calf|calves|hamstring|quad|glute|hip\s*thrust/.test(n)) return "Legs";
+  if (/shoulder|ohp|overhead|lateral|rear\s*delt|face\s*pull|arnold|shrug/.test(n)) return "Shoulders";
+  if (/curl|bicep|tricep|skull|pushdown|hammer|arm/.test(n)) return "Arms";
+  if (/plank|crunch|ab|core|leg\s*raise|twist/.test(n)) return "Core";
+  if (/run|jog|cardio|treadmill|cycle|bike|walk|hiit|rowing/.test(n)) return "Cardio";
+  return "Chest";
+}
+
+function parseWeeklyPlanFromText(text: string): WeeklyPlanDay[] | null {
+  const matchedDays = DAY_ALIASES.filter((d) => d.re.test(text));
+  if (matchedDays.length < 2) return null;
+
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const dayMap = new Map<WeekdayKey, WeeklyPlanDay>();
+  let currentDay: WeekdayKey | null = null;
+
+  const parseExToken = (raw: string): WeeklyPlanExercise | null => {
+    const cleaned = raw.replace(/^[-*•\d.)\s]+/, "").trim();
+    if (!cleaned || cleaned.length < 2) return null;
+    if (/^(rest|off|recovery|active\s*recovery)$/i.test(cleaned)) return null;
+
+    const setsReps = cleaned.match(/(\d+)\s*[x×]\s*(\d+(?:-\d+)?)/i);
+    const sets = setsReps ? Math.min(10, Math.max(1, Number(setsReps[1]))) : 3;
+    const targetReps = setsReps ? setsReps[2] : undefined;
+    const name = cleaned
+      .replace(/\s*\(?\d+\s*[x×]\s*\d+(?:-\d+)?(?:\s*reps?)?\)?/gi, "")
+      .replace(/[:–-]+$/, "")
+      .trim()
+      .slice(0, 60);
+    if (!name || name.length < 2) return null;
+    return { name, muscleGroup: inferMuscleGroup(name), sets, targetReps };
+  };
+
+  for (const line of lines) {
+    const found = DAY_ALIASES.find((d) => d.re.test(line));
+    if (found) {
+      currentDay = found.key;
+      const afterLabel = line
+        .replace(/^(?:monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|sunday|sun|day\s*[1-7])\s*[:–-]?\s*/i, "")
+        .trim();
+      const isRest = /\b(?:rest|off|recovery)\b/i.test(afterLabel) && !afterLabel.includes(",");
+      const parts = afterLabel.split(/[,;|]+/).map((p) => p.trim()).filter(Boolean);
+      const firstPart = parts[0] ?? "";
+      const hasExercisesInline = parts.length > 1 || /\d+\s*[x×]\s*\d+/i.test(firstPart);
+      const title = !afterLabel
+        ? "Workout"
+        : isRest
+        ? "Rest & Recovery"
+        : hasExercisesInline && /\d+\s*[x×]\s*\d+/i.test(firstPart)
+        ? "Workout"
+        : firstPart.replace(/\s*\(.*?\)\s*$/, "").slice(0, 60) || "Workout";
+
+      const inlineExercises: WeeklyPlanExercise[] = [];
+      const exParts = hasExercisesInline
+        ? (/\d+\s*[x×]\s*\d+/i.test(firstPart) ? parts : parts.slice(1))
+        : [];
+      for (const p of exParts) {
+        const ex = parseExToken(p);
+        if (ex) inlineExercises.push(ex);
+      }
+
+      dayMap.set(currentDay, {
+        day: currentDay,
+        title,
+        isRest,
+        exercises: inlineExercises,
+      });
+      continue;
+    }
+
+    if (currentDay) {
+      const existing = dayMap.get(currentDay);
+      if (existing) {
+        const ex = parseExToken(line);
+        if (ex) {
+          existing.exercises.push(ex);
+          existing.isRest = false;
+        }
+      }
+    }
+  }
+
+  const ordered: WeeklyPlanDay[] = DAY_ALIASES.map((d) => {
+    const found = dayMap.get(d.key);
+    if (found) {
+      return {
+        ...found,
+        isRest: found.isRest || found.exercises.length === 0,
+      };
+    }
+    return {
+      day: d.key,
+      title: "Rest & Recovery",
+      isRest: true,
+      exercises: [],
+    };
+  });
+
+  const trainingDays = ordered.filter((d) => !d.isRest).length;
+  return trainingDays >= 1 ? ordered : null;
+}
 
 function parseLitersOrMl(text: string): number | null {
   const literMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:l|liter|liters|litre|litres)\b/i);
@@ -133,7 +260,30 @@ export function runLocalAgentFallback(
     };
   }
 
-  // 6. Start workout
+  // 6. Full Weekly Workout Plan detection (MUST run before single-day Push/Pull/Legs check)
+  const parsedWeekly = parseWeeklyPlanFromText(userMessage);
+  if (parsedWeekly) {
+    const trainingDays = parsedWeekly.filter((d) => !d.isRest);
+    const restDays = parsedWeekly.length - trainingDays.length;
+    const totalExercises = trainingDays.reduce((s, d) => s + d.exercises.length, 0);
+    const summaryLines = parsedWeekly
+      .map((d) =>
+        d.isRest
+          ? `• ${d.day.toUpperCase()}: Rest & Recovery`
+          : `• ${d.day.toUpperCase()}: ${d.title} (${d.exercises.length} exercises)`
+      )
+      .join("\n");
+
+    actions.push({ type: "setup_weekly_plan", days: parsedWeekly });
+    actions.push({ type: "navigate", tab: "workout" });
+
+    return {
+      reply: `Awesome split! I parsed your ${trainingDays.length}-day training week (${restDays} rest days, ${totalExercises} exercises total):\n\n${summaryLines}\n\nCoaching tips:\n1. Start each session with your heaviest compound lift first while fresh, and use the 90–120s Rest Timer between sets.\n2. Aim to add +1 rep or +2.5 kg/5 lb when you hit the top of your rep range on all sets.\n3. Keep protein around 1.6–2.0 g/kg and stay hydrated so recovery keeps up.\n\nTap Confirm below to save this 7-day plan into your Workout tab!`,
+      actions,
+    };
+  }
+
+  // 7. Start single-day workout
   if (/\b(workout|train|session|gym|push|pull|legs|full\s*body)\b/.test(lower)) {
     if (/\bpush\b/.test(lower)) {
       actions.push({ type: "start_workout", templateId: "push" });
