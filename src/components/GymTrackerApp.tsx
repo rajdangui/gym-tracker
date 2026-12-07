@@ -596,41 +596,125 @@ export default function GymTrackerApp() {
             handleChangeLengthUnit(action.lengthUnit);
           }
           break;
+        case "add_exercise": {
+          const makeEmptySets = (count: number) =>
+            Array.from({ length: count }, () => ({
+              id: generateId(),
+              weight: 0,
+              reps: 0,
+              completed: false,
+            }));
+
+          if (action.day) {
+            setState((prev) => {
+              const plan = prev.weeklyPlan ?? [];
+              const targetIdx = plan.findIndex((d) => d.day === action.day);
+              const newPlanEx = {
+                name: action.name,
+                muscleGroup: action.muscleGroup ?? "Chest",
+                sets: action.sets ?? 3,
+              };
+              const nextPlan =
+                targetIdx >= 0
+                  ? plan.map((d, idx) =>
+                      idx === targetIdx
+                        ? {
+                            ...d,
+                            isRest: false,
+                            exercises: [...d.exercises, newPlanEx],
+                          }
+                        : d
+                    )
+                  : [
+                      ...plan,
+                      {
+                        day: action.day!,
+                        title: "Custom Workout",
+                        isRest: false,
+                        exercises: [newPlanEx],
+                      },
+                    ];
+              return { ...prev, weeklyPlan: nextPlan };
+            });
+          } else {
+            updateCurrentDay((day) => {
+              const newEx = {
+                id: generateId(),
+                name: action.name,
+                muscleGroup: action.muscleGroup ?? "Chest",
+                sets: makeEmptySets(action.sets ?? 3),
+              };
+              if (!day.workout) {
+                return {
+                  ...day,
+                  workout: {
+                    title: "Custom Workout",
+                    notes: "",
+                    durationMinutes: 0,
+                    exercises: [newEx],
+                  },
+                };
+              }
+              return {
+                ...day,
+                workout: {
+                  ...day.workout,
+                  exercises: [...day.workout.exercises, newEx],
+                },
+              };
+            });
+          }
+          break;
+        }
         case "start_workout": {
-          if (action.templateId) {
-            const tpl = WORKOUT_TEMPLATES.find(
-              (t) => t.id === action.templateId
-            );
-            if (tpl) {
-              handleChangeWorkout({
-                title: tpl.name,
+          const tpl = action.templateId
+            ? WORKOUT_TEMPLATES.find((t) => t.id === action.templateId)
+            : undefined;
+          const incomingExercises = tpl
+            ? tpl.exercises.map((ex) => ({
+                id: generateId(),
+                name: ex.name,
+                muscleGroup: ex.muscleGroup,
+                sets: ex.defaultSets.map(() => ({
+                  id: generateId(),
+                  weight: 0,
+                  reps: 0,
+                  completed: false,
+                })),
+              }))
+            : (action.exercises ?? []).map((ex) => ({
+                id: generateId(),
+                name: ex.name,
+                muscleGroup: (ex.muscleGroup as MuscleGroup) || "Chest",
+                sets: [{ id: generateId(), weight: 0, reps: 0, completed: false }],
+              }));
+
+          updateCurrentDay((day) => {
+            // Safety guard: never erase an existing workout that already has exercises
+            if (day.workout && day.workout.exercises.length > 0) {
+              const existingNames = new Set(
+                day.workout.exercises.map((e) => e.name.toLowerCase())
+              );
+              const toAppend = incomingExercises.filter(
+                (e) => !existingNames.has(e.name.toLowerCase())
+              );
+              return {
+                ...day,
+                workout: {
+                  ...day.workout,
+                  exercises: [...day.workout.exercises, ...toAppend],
+                },
+              };
+            }
+            return {
+              ...day,
+              workout: {
+                title: tpl?.name || action.title || "Custom Workout",
                 notes: "",
                 durationMinutes: 0,
-                exercises: tpl.exercises.map((ex) => ({
-                  id: generateId(),
-                  name: ex.name,
-                  muscleGroup: ex.muscleGroup,
-                  sets: ex.defaultSets.map(() => ({
-                    id: generateId(),
-                    weight: 0,
-                    reps: 0,
-                    completed: false,
-                  })),
-                })),
-              });
-              break;
-            }
-          }
-          handleChangeWorkout({
-            title: action.title || "Custom Workout",
-            notes: "",
-            durationMinutes: 0,
-            exercises: (action.exercises ?? []).map((ex) => ({
-              id: generateId(),
-              name: ex.name,
-              muscleGroup: (ex.muscleGroup as MuscleGroup) || "Chest",
-              sets: [{ id: generateId(), weight: 0, reps: 0, completed: false }],
-            })),
+                exercises: incomingExercises,
+              },
+            };
           });
           break;
         }

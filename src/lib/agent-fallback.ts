@@ -464,6 +464,45 @@ export function runLocalAgentFallback(
     };
   }
 
+  // 6c. Add a single exercise to the current workout or split day (NON-DESTRUCTIVE)
+  const addExMatch = userMessage.match(
+    /^\s*(?:please\s+)?(?:add|include|put|append)\s+(.+?)(?:\s+(?:to|in|into)\s+(?:my\s+|today'?s\s+)?(?:current\s+)?(?:workout|split|session|plan|routine|(\bmon|\btue|\bwed|\bthu|\bfri|\bsat|\bsun)\w*))?\s*$/i
+  );
+  if (
+    addExMatch &&
+    !/\b(water|ml|l|liter|litre|supplement|creatine|whey|omega|vitamin|food|meal|ate|calories)\b/i.test(
+      lower
+    )
+  ) {
+    const rawEx = addExMatch[1]
+      .replace(/\s+(?:exercise|to\s+my\s+workout|to\s+workout|in\s+my\s+split|in\s+split)$/i, "")
+      .trim();
+    const setsMatch = rawEx.match(/(\d+)\s*(?:sets?|x)/i);
+    const sets = setsMatch ? Math.min(10, Math.max(1, Number(setsMatch[1]))) : 3;
+    const cleanName = rawEx
+      .replace(/\s*\(?\d+\s*(?:sets?|x\s*\d+(?:-\d+)?)\)?/gi, "")
+      .trim()
+      .slice(0, 60);
+    const dayPrefix = addExMatch[2]?.toLowerCase().slice(0, 3) as
+      | WeekdayKey
+      | undefined;
+
+    if (cleanName.length >= 2) {
+      const mg = inferMuscleGroup(cleanName);
+      actions.push({
+        type: "add_exercise",
+        name: cleanName,
+        muscleGroup: mg,
+        sets,
+        day: dayPrefix,
+      });
+      return {
+        reply: `Got it! I'll add **${cleanName}** (${mg}, ${sets} sets) without touching any of your existing sets or workout data. Tap Confirm below!`,
+        actions,
+      };
+    }
+  }
+
   // 7. Start single-day workout (generic across all splits)
   if (
     /\b(workout|train|session|gym|split|push|pull|legs|full\s*body|upper|lower|chest|back|shoulder|arm|bicep|tricep|hiit|strength|5x5|arnold)\b/.test(

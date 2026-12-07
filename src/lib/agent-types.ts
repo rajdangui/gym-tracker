@@ -58,6 +58,13 @@ export type AgentAction =
       exercises?: Array<{ name: string; muscleGroup?: string }>;
     }
   | {
+      type: "add_exercise";
+      name: string;
+      muscleGroup?: MuscleGroup;
+      sets?: number;
+      day?: WeekdayKey;
+    }
+  | {
       type: "add_supplement";
       name: string;
       dosage: string;
@@ -231,6 +238,25 @@ export function sanitizeToolCall(
       if (!templateId && !(exercises && exercises.length) && !title) return null;
       return { type: "start_workout", templateId, title, exercises };
     }
+    case "add_exercise": {
+      const name = typeof a.name === "string" ? a.name.trim() : "";
+      if (!name) return null;
+      const mg = MUSCLES.includes(a.muscleGroup as string)
+        ? (a.muscleGroup as MuscleGroup)
+        : undefined;
+      const sets = num(a.sets, 1, 10);
+      const dayRaw = typeof a.day === "string" ? a.day.toLowerCase().slice(0, 3) : "";
+      const day = WEEKDAYS.includes(dayRaw as WeekdayKey)
+        ? (dayRaw as WeekdayKey)
+        : undefined;
+      return {
+        type: "add_exercise",
+        name: name.slice(0, 60),
+        muscleGroup: mg,
+        sets: sets ? Math.round(sets) : 3,
+        day,
+      };
+    }
     case "add_supplement": {
       const name = typeof a.name === "string" ? a.name.trim() : "";
       if (!name) return null;
@@ -362,6 +388,10 @@ export function describeAction(a: AgentAction): string {
         : `Start workout${a.title ? `: ${a.title}` : ""}${
             a.exercises?.length ? ` (${a.exercises.length} exercises)` : ""
           }`;
+    case "add_exercise":
+      return `Add exercise "${a.name}" (${a.sets ?? 3} sets) to ${
+        a.day ? `${a.day.toUpperCase()} split` : "your current workout"
+      } without replacing existing sets`;
     case "add_supplement":
       return `Add supplement: ${a.name} (${a.dosage}, ${a.timing})`;
     case "setup_weekly_plan": {
@@ -467,9 +497,33 @@ export const AGENT_TOOLS = [
   {
     type: "function",
     function: {
+      name: "add_exercise",
+      description:
+        "Safely APPEND a single exercise to the user's current active workout (or to a specific day in their saved weekly split) WITHOUT erasing existing exercises or logged sets. ALWAYS use this instead of start_workout when adding an exercise.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          muscleGroup: {
+            type: "string",
+            enum: ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"],
+          },
+          sets: { type: "number" },
+          day: {
+            type: "string",
+            enum: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+          },
+        },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "start_workout",
       description:
-        "Start today's workout from any split template OR with custom exercises and title (supports Upper/Lower, Bro Split, Arnold, PPL, Strength 5x5, HIIT, Full Body, or any custom split).",
+        "ONLY use to start a brand-new workout when no workout is logged yet. NEVER use this to add an exercise to an existing workout (use add_exercise instead).",
       parameters: {
         type: "object",
         properties: {
