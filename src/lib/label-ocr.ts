@@ -143,10 +143,10 @@ export function parseNutritionLabelText(rawText: string): ParsedNutritionLabel {
   };
 }
 
-export async function runOnDeviceLabelOcr(
+async function recognizeImageText(
   file: File,
   onProgress?: (pct: number) => void
-): Promise<ParsedNutritionLabel> {
+): Promise<string> {
   await loadExternalScript(TESSERACT_CDN);
   const win = window as unknown as {
     Tesseract?: {
@@ -176,8 +176,88 @@ export async function runOnDeviceLabelOcr(
     },
   });
 
-  const text = result?.data?.text ?? "";
+  return result?.data?.text ?? "";
+}
+
+export async function runOnDeviceLabelOcr(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<ParsedNutritionLabel> {
+  const text = await recognizeImageText(file, onProgress);
   return parseNutritionLabelText(text);
+}
+
+export interface ParsedSupplementLabel {
+  name: string;
+  dosage: string;
+  timing: "Morning" | "Pre-Workout" | "Post-Workout" | "With Meal" | "Before Bed";
+  notes: string;
+  rawText: string;
+}
+
+export function parseSupplementLabelText(rawText: string): ParsedSupplementLabel {
+  const cleaned = rawText.replace(/\r/g, "\n").replace(/[|]/g, " ");
+  const lower = cleaned.toLowerCase();
+
+  const knownMap: Array<{
+    re: RegExp;
+    name: string;
+    timing: ParsedSupplementLabel["timing"];
+  }> = [
+    { re: /\bcreatine\b/, name: "Creatine Monohydrate", timing: "Post-Workout" },
+    { re: /\bwhey\b|\bisolate\b/, name: "Whey Protein Isolate", timing: "Post-Workout" },
+    { re: /\bcasein\b/, name: "Casein Protein", timing: "Before Bed" },
+    { re: /\bomega[\s-]*3\b|\bfish\s*oil\b/, name: "Omega-3 Fish Oil", timing: "With Meal" },
+    { re: /\bvitamin\s*d3?\b/, name: "Vitamin D3", timing: "Morning" },
+    { re: /\bmagnesium\b/, name: "Magnesium Glycinate", timing: "Before Bed" },
+    { re: /\bzinc\b/, name: "Zinc", timing: "With Meal" },
+    { re: /\bashwagandha\b/, name: "Ashwagandha", timing: "Before Bed" },
+    { re: /\bpre[\s-]*workout\b|\bcitrulline\b|\bbeta[\s-]*alanine\b/, name: "Pre-Workout", timing: "Pre-Workout" },
+    { re: /\belectrolyte/, name: "Electrolytes", timing: "Pre-Workout" },
+    { re: /\bmultivitamin\b/, name: "Multivitamin", timing: "Morning" },
+    { re: /\bcollagen\b/, name: "Collagen Peptides", timing: "Morning" },
+    { re: /\bmelatonin\b/, name: "Melatonin", timing: "Before Bed" },
+  ];
+
+  const matched = knownMap.find((k) => k.re.test(lower));
+  const lines = cleaned
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 3 && !/^supplement\s*facts/i.test(l));
+
+  const name = matched?.name || lines[0]?.slice(0, 60) || "Scanned Supplement";
+
+  const servingMatch = cleaned.match(
+    /(?:serving\s*size|dosage|take)[:\s-]*([^\n]{2,32})/i
+  );
+  const amountUnitMatch = cleaned.match(
+    /\b(\d+(?:\.\d+)?\s*(?:mg|mcg|g|iu|ml|scoop|scoops|capsule|capsules|tablet|tablets|softgel|softgels))\b/i
+  );
+  const dosage = (servingMatch?.[1] || amountUnitMatch?.[1] || "1 serving")
+    .trim()
+    .slice(0, 40);
+
+  let timing: ParsedSupplementLabel["timing"] = matched?.timing ?? "Morning";
+  if (/\bbefore\s*bed\b|\bbedtime\b|\bsleep\b/.test(lower)) timing = "Before Bed";
+  else if (/\bpre[\s-]*workout\b|\bbefore\s*exercise\b/.test(lower)) timing = "Pre-Workout";
+  else if (/\bpost[\s-]*workout\b|\bafter\s*workout\b/.test(lower)) timing = "Post-Workout";
+  else if (/\bwith\s*(?:a\s*)?meal\b|\bwith\s*food\b/.test(lower)) timing = "With Meal";
+
+  return {
+    name,
+    dosage,
+    timing,
+    notes: "Scanned from supplement label",
+    rawText: cleaned.trim(),
+  };
+}
+
+export async function runOnDeviceSupplementOcr(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<ParsedSupplementLabel> {
+  const text = await recognizeImageText(file, onProgress);
+  return parseSupplementLabelText(text);
 }
 
 export async function loadHtml5Qrcode(): Promise<{

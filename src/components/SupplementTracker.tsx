@@ -1,18 +1,29 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  Camera,
   Check,
   CheckCircle2,
+  FileText,
   Loader2,
   Pill,
   PlayCircle,
   Plus,
+  ScanBarcode,
   Sparkles,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import type { SupplementItem, SupplementTiming } from "@/types/tracker";
+import type { BarcodeProductNutrition } from "@/app/api/barcode-lookup/route";
+import {
+  detectBarcodeFromFile,
+  loadHtml5Qrcode,
+  runOnDeviceSupplementOcr,
+} from "@/lib/label-ocr";
 import { generateId } from "@/lib/date";
 import FormGuideModal from "./FormGuideModal";
 
@@ -121,6 +132,169 @@ export default function SupplementTracker({
   const [showSupDropdown, setShowSupDropdown] = useState(false);
   const [loadingSupSuggest, setLoadingSupSuggest] = useState(false);
   const [supSuggestError, setSupSuggestError] = useState<string | null>(null);
+
+  // Supplement Barcode & Label OCR Scanner state
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanSubMode, setScanSubMode] = useState<"barcode" | "ocr">("barcode");
+  const supBarcodePhotoRef = useRef<HTMLInputElement | null>(null);
+  const supOcrCameraRef = useRef<HTMLInputElement | null>(null);
+  const supOcrGalleryRef = useRef<HTMLInputElement | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supLiveScannerRef = useRef<any>(null);
+  const [supCameraActive, setSupCameraActive] = useState(false);
+  const [supManualBarcode, setSupManualBarcode] = useState("");
+  const [supScanBusy, setSupScanBusy] = useState(false);
+  const [supOcrProgress, setSupOcrProgress] = useState<number | null>(null);
+  const [supScanError, setSupScanError] = useState<string | null>(null);
+  const [supScanSuccess, setSupScanSuccess] = useState<string | null>(null);
+
+  const stopSupCamera = async () => {
+    const inst = supLiveScannerRef.current;
+    supLiveScannerRef.current = null;
+    setSupCameraActive(false);
+    if (inst) {
+      try {
+        await inst.stop();
+      } catch {
+        // ignore
+      }
+      try {
+        inst.clear();
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (supLiveScannerRef.current) {
+        supLiveScannerRef.current.stop().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!scannerOpen || scanSubMode !== "barcode") {
+      void stopSupCamera();
+    }
+  }, [scannerOpen, scanSubMode]);
+
+  const lookupSupBarcode = async (code: string) => {
+    const clean = code.trim();
+    if (!/^\d{8,14}$/.test(clean)) {
+      setSupScanError("Please enter or scan a valid 8–14 digit barcode.");
+      return;
+    }
+    setSupScanBusy(true);
+    setSupScanError(null);
+    setSupScanSuccess(null);
+    try {
+      const res = await fetch(
+        `/api/barcode-lookup?code=${encodeURIComponent(clean)}`
+      );
+      const data = await res.json();
+      if (!res.ok || !data?.product) {
+        setSupScanError(
+          data?.error ||
+            "Supplement barcode not found. Try Label OCR to read the bottle directly!"
+        );
+        return;
+      }
+      const p = data.product as BarcodeProductNutrition;
+      setName(p.brand ? `${p.brand} ${p.name}` : p.name);
+      setDosage(`${p.defaultGrams}${p.unitLabel}`);
+      setNotes(`Scanned barcode #${p.barcode} · ${p.caloriesPer100g} kcal/100${p.unitLabel}`);
+      setSupScanSuccess("Auto-filled from barcode! Review below and tap Add to Stack.");
+      setScannerOpen(false);
+    } catch {
+      setSupScanError("Network error looking up barcode. Please try again.");
+    } finally {
+      setSupScanBusy(false);
+    }
+  };
+
+  const startSupLiveCamera = async () => {
+    setSupScanError(null);
+    setSupScanSuccess(null);
+    setSupCameraActive(true);
+    try {
+      const { Html5Qrcode } = await loadHtml5Qrcode();
+      await new Promise((r) => setTimeout(r, 80));
+      const scanner = new Html5Qrcode("ironpulse-sup-barcode-reader");
+      supLiveScannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 120 } },
+        (decoded: string) => {
+          const clean = decoded?.trim();
+          if (clean && /^\d{8,14}$/.test(clean)) {
+            setSupManualBarcode(clean);
+            void stopSupCamera();
+            void lookupSupBarcode(clean);
+          }
+        },
+        () => {}
+      );
+    } catch {
+      await stopSupCamera();
+      setSupScanError(
+        "Could not access camera. Allow camera permission or use Barcode Photo / Label OCR."
+      );
+    }
+  };
+
+  const handleSupBarcodePhoto = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setSupScanBusy(true);
+    setSupScanError(null);
+    setSupScanSuccess(null);
+    try {
+      const code = await detectBarcodeFromFile(file);
+      if (!code) {
+        setSupScanError(
+          "No barcode detected in that photo. Try Live Camera or Label OCR."
+        );
+        return;
+      }
+      setSupManualBarcode(code);
+      await lookupSupBarcode(code);
+    } catch {
+      setSupScanError("Could not read barcode from photo.");
+    } finally {
+      setSupScanBusy(false);
+    }
+  };
+
+  const handleSupOcrPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setSupScanBusy(true);
+    setSupOcrProgress(0);
+    setSupScanError(null);
+    setSupScanSuccess(null);
+    try {
+      const parsed = await runOnDeviceSupplementOcr(file, (pct) =>
+        setSupOcrProgress(pct)
+      );
+      setName(parsed.name);
+      setDosage(parsed.dosage);
+      setTiming(parsed.timing);
+      setNotes(parsed.notes);
+      setSupScanSuccess("Auto-filled from supplement label! Review below and tap Add to Stack.");
+      setScannerOpen(false);
+    } catch {
+      setSupScanError("Could not read supplement label. Try a clearer photo.");
+    } finally {
+      setSupScanBusy(false);
+      setSupOcrProgress(null);
+    }
+  };
 
   useEffect(() => {
     const q = name.trim();
@@ -343,10 +517,202 @@ export default function SupplementTracker({
           onSubmit={handleAdd}
           className="glass-card animate-stagger-3 space-y-3.5 rounded-3xl p-5 sm:p-6 lg:col-span-6"
         >
-          <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-            <Plus className="h-4 w-4 text-teal-400" />
-            Add Custom Supplement
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+              <Plus className="h-4 w-4 text-teal-400" />
+              Add Custom Supplement
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                setScannerOpen((v) => !v);
+                setSupScanError(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                scannerOpen
+                  ? "border-cyan-400/50 bg-cyan-500/20 text-cyan-200"
+                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
+              }`}
+            >
+              <ScanBarcode className="h-3.5 w-3.5" />
+              {scannerOpen ? "Close Scanner" : "Scan Bottle"}
+            </button>
+          </div>
+
+          {supScanSuccess && (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span>{supScanSuccess}</span>
+            </div>
+          )}
+
+          {scannerOpen && (
+            <div className="space-y-3 rounded-2xl border border-cyan-500/25 bg-black/45 p-3.5">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-black/50 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanSubMode("barcode");
+                    setSupScanError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                    scanSubMode === "barcode"
+                      ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/40"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <ScanBarcode className="h-3.5 w-3.5" />
+                  Barcode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanSubMode("ocr");
+                    setSupScanError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                    scanSubMode === "ocr"
+                      ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Label OCR
+                </button>
+              </div>
+
+              {scanSubMode === "barcode" ? (
+                <div className="space-y-2">
+                  <input
+                    ref={supBarcodePhotoRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleSupBarcodePhoto}
+                    className="hidden"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={supScanBusy}
+                      onClick={() =>
+                        supCameraActive
+                          ? void stopSupCamera()
+                          : void startSupLiveCamera()
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                        supCameraActive
+                          ? "border border-rose-500/40 bg-rose-500/20 text-rose-200"
+                          : "bg-gradient-to-r from-cyan-400 to-teal-400 text-zinc-950"
+                      }`}
+                    >
+                      {supCameraActive ? (
+                        <>
+                          <X className="h-3.5 w-3.5" />
+                          Stop
+                        </>
+                      ) : (
+                        <>
+                          <Camera className="h-3.5 w-3.5" />
+                          Live Camera
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={supScanBusy}
+                      onClick={() => supBarcodePhotoRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-bold text-white hover:bg-white/10"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-cyan-400" />
+                      Barcode Photo
+                    </button>
+                  </div>
+
+                  {supCameraActive && (
+                    <div className="overflow-hidden rounded-xl border border-cyan-500/30 bg-black">
+                      <div id="ironpulse-sup-barcode-reader" className="w-full" />
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={supManualBarcode}
+                      onChange={(e) => setSupManualBarcode(e.target.value)}
+                      placeholder="Or enter barcode digits..."
+                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={supScanBusy}
+                      onClick={() => void lookupSupBarcode(supManualBarcode)}
+                      className="rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                    >
+                      Lookup
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    ref={supOcrCameraRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleSupOcrPhoto}
+                    className="hidden"
+                  />
+                  <input
+                    ref={supOcrGalleryRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSupOcrPhoto}
+                    className="hidden"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={supScanBusy}
+                      onClick={() => supOcrCameraRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3 py-2 text-xs font-bold text-zinc-950"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      Take Label Photo
+                    </button>
+                    <button
+                      type="button"
+                      disabled={supScanBusy}
+                      onClick={() => supOcrGalleryRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-bold text-white hover:bg-white/10"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                      Upload Label
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {supScanBusy && (
+                <div className="flex items-center justify-center gap-2 py-2 text-xs text-cyan-200">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>
+                    {supOcrProgress !== null
+                      ? `Reading supplement label... ${supOcrProgress}%`
+                      : "Looking up supplement..."}
+                  </span>
+                </div>
+              )}
+
+              {supScanError && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>{supScanError}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           <input
             type="text"
