@@ -157,6 +157,10 @@ export interface WeeklyPlanExercise {
   muscleGroup: MuscleGroup;
   sets: number;
   targetReps?: string;
+  targetWeight?: number;
+  restSeconds?: number;
+  rpe?: string;
+  notes?: string;
 }
 
 export interface WeeklyPlanDay {

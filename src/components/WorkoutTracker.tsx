@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   BookmarkPlus,
   CalendarDays,
   Check,
@@ -13,10 +15,12 @@ import {
   Play,
   PlayCircle,
   Plus,
+  Redo2,
   RotateCcw,
   Sparkles,
   Timer,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import type {
   ExerciseEntry,
@@ -88,11 +92,45 @@ export default function WorkoutTracker({
   const hasSavedSplit = weeklyPlan.length > 0 || customSplits.length > 0;
   const [showTemplates, setShowTemplates] = useState(false);
   const [editingWeeklyPlan, setEditingWeeklyPlan] = useState(false);
+  const [pastPlans, setPastPlans] = useState<WeeklyPlanDay[][]>([]);
+  const [futurePlans, setFuturePlans] = useState<WeeklyPlanDay[][]>([]);
   const [planExName, setPlanExName] = useState("");
   const [planExMuscle, setPlanExMuscle] = useState<MuscleGroup>("Chest");
   const [planExSets, setPlanExSets] = useState("3");
   const [planExReps, setPlanExReps] = useState("8-12");
+  const [planExWeight, setPlanExWeight] = useState("");
+  const [planExRest, setPlanExRest] = useState("90");
+  const [planExRpe, setPlanExRpe] = useState("");
+  const [planExNotes, setPlanExNotes] = useState("");
   const [savedSplitToast, setSavedSplitToast] = useState(false);
+
+  const commitWeeklyPlan = (nextDays: WeeklyPlanDay[]) => {
+    if (!onApplyWeeklyPlan) return;
+    setPastPlans((prev) => [...prev.slice(-19), weeklyPlan]);
+    setFuturePlans([]);
+    onApplyWeeklyPlan(nextDays);
+  };
+
+  const handleUndoPlan = () => {
+    if (!onApplyWeeklyPlan || pastPlans.length === 0) return;
+    const previous = pastPlans[pastPlans.length - 1];
+    setPastPlans((prev) => prev.slice(0, -1));
+    setFuturePlans((prev) => [weeklyPlan, ...prev.slice(0, 19)]);
+    onApplyWeeklyPlan(previous);
+  };
+
+  const handleRedoPlan = () => {
+    if (!onApplyWeeklyPlan || futurePlans.length === 0) return;
+    const next = futurePlans[0];
+    setFuturePlans((prev) => prev.slice(1));
+    setPastPlans((prev) => [...prev.slice(-19), weeklyPlan]);
+    onApplyWeeklyPlan(next);
+  };
+
+  const handleDeleteWeeklyPlan = () => {
+    commitWeeklyPlan([]);
+    setEditingWeeklyPlan(false);
+  };
   const recommendedSplits = recommendWeeklySplits(profile, goals);
   const filteredSplits =
     splitFilter === "All"
@@ -144,7 +182,7 @@ export default function WorkoutTracker({
         muscleGroup: ex.muscleGroup,
         sets: Array.from({ length: ex.sets || 3 }, () => ({
           id: generateId(),
-          weight: 0,
+          weight: ex.targetWeight ?? 0,
           reps: 0,
           completed: false,
         })),
@@ -476,6 +514,21 @@ export default function WorkoutTracker({
         </div>
       </div>
 
+      {/* Undo Deleted Split Banner */}
+      {weeklyPlan.length === 0 && pastPlans.length > 0 && onApplyWeeklyPlan && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+          <span>Weekly split deleted.</span>
+          <button
+            type="button"
+            onClick={handleUndoPlan}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1 font-bold text-zinc-950 hover:bg-amber-300"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            Undo Delete
+          </button>
+        </div>
+      )}
+
       {/* Saved Weekly Split Schedule (Account-Synced & Editable) */}
       {weeklyPlan.length > 0 && (() => {
         const activePlanDay =
@@ -485,9 +538,8 @@ export default function WorkoutTracker({
           dayKey: WeekdayKey,
           updater: (d: WeeklyPlanDay) => WeeklyPlanDay
         ) => {
-          if (!onApplyWeeklyPlan) return;
           const next = weeklyPlan.map((d) => (d.day === dayKey ? updater(d) : d));
-          onApplyWeeklyPlan(next);
+          commitWeeklyPlan(next);
         };
 
         return (
@@ -502,24 +554,55 @@ export default function WorkoutTracker({
                     Your Weekly Split
                   </h3>
                   <p className="text-[10px] text-zinc-500">
-                    Saved to your account · tap Edit Split to customize any day
+                    Saved to your account · Undo/Redo supported
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {onApplyWeeklyPlan && (
-                  <button
-                    type="button"
-                    onClick={() => setEditingWeeklyPlan((v) => !v)}
-                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
-                      editingWeeklyPlan
-                        ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
-                        : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
-                    }`}
-                  >
-                    <Pencil className="h-3 w-3" />
-                    {editingWeeklyPlan ? "Done Editing" : "Edit Split"}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={pastPlans.length === 0}
+                      onClick={handleUndoPlan}
+                      title="Undo"
+                      aria-label="Undo split change"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 disabled:opacity-30"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={futurePlans.length === 0}
+                      onClick={handleRedoPlan}
+                      title="Redo"
+                      aria-label="Redo split change"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 disabled:opacity-30"
+                    >
+                      <Redo2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingWeeklyPlan((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                        editingWeeklyPlan
+                          ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
+                          : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
+                      }`}
+                    >
+                      <Pencil className="h-3 w-3" />
+                      {editingWeeklyPlan ? "Done" : "Edit Split"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteWeeklyPlan}
+                      title="Delete weekly split"
+                      aria-label="Delete weekly split"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </>
                 )}
                 {activePlanDay && !activePlanDay.isRest && (
                   <button
@@ -603,145 +686,380 @@ export default function WorkoutTracker({
 
                     {!activePlanDay.isRest && (
                       <>
-                        <div className="space-y-1.5">
+                        <input
+                          type="text"
+                          value={activePlanDay.notes ?? ""}
+                          onChange={(e) =>
+                            updatePlanDay(activePlanDay.day, (d) => ({
+                              ...d,
+                              notes: e.target.value,
+                            }))
+                          }
+                          placeholder="Day focus / warm-up / progressive overload notes..."
+                          className="w-full rounded-xl border border-white/[0.08] bg-zinc-950/80 px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500"
+                        />
+
+                        <div className="space-y-2">
                           {activePlanDay.exercises.map((ex, idx) => (
                             <div
                               key={`${ex.name}-${idx}`}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/40 px-2.5 py-1.5 text-xs"
+                              className="space-y-2 rounded-xl border border-white/[0.07] bg-black/45 p-2.5 text-xs"
                             >
-                              <div className="min-w-0 flex-1">
-                                <span className="font-semibold text-zinc-100">
-                                  {ex.name}
-                                </span>
-                                <span className="ml-1.5 text-[10px] text-emerald-300">
-                                  ({ex.muscleGroup})
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  min={1}
-                                  max={10}
-                                  value={ex.sets}
-                                  onChange={(e) => {
-                                    const sets = Math.min(
-                                      10,
-                                      Math.max(1, Number(e.target.value) || 1)
-                                    );
-                                    updatePlanDay(activePlanDay.day, (d) => ({
-                                      ...d,
-                                      exercises: d.exercises.map((item, i) =>
-                                        i === idx ? { ...item, sets } : item
-                                      ),
-                                    }));
-                                  }}
-                                  aria-label="Sets"
-                                  className="w-12 rounded-lg border border-white/10 bg-zinc-950 px-1.5 py-1 text-center text-[11px] text-white outline-none"
-                                />
-                                <span className="text-[10px] text-zinc-500">×</span>
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <input
                                   type="text"
-                                  value={ex.targetReps ?? ""}
-                                  placeholder="8-12"
+                                  value={ex.name}
                                   onChange={(e) =>
                                     updatePlanDay(activePlanDay.day, (d) => ({
                                       ...d,
                                       exercises: d.exercises.map((item, i) =>
                                         i === idx
-                                          ? { ...item, targetReps: e.target.value }
+                                          ? { ...item, name: e.target.value }
                                           : item
                                       ),
                                     }))
                                   }
-                                  aria-label="Target reps"
-                                  className="w-14 rounded-lg border border-white/10 bg-zinc-950 px-1.5 py-1 text-center text-[11px] text-white outline-none"
+                                  className="min-w-[140px] flex-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs font-semibold text-white outline-none focus:border-emerald-500"
                                 />
-                                <button
-                                  type="button"
-                                  onClick={() =>
+                                <select
+                                  value={ex.muscleGroup}
+                                  onChange={(e) =>
                                     updatePlanDay(activePlanDay.day, (d) => ({
                                       ...d,
-                                      exercises: d.exercises.filter(
-                                        (_, i) => i !== idx
+                                      exercises: d.exercises.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              muscleGroup: e.target
+                                                .value as MuscleGroup,
+                                            }
+                                          : item
                                       ),
                                     }))
                                   }
-                                  aria-label={`Remove ${ex.name}`}
-                                  className="rounded-lg p-1 text-zinc-500 hover:text-rose-400"
+                                  className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[11px] text-emerald-300 outline-none"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                                  {MUSCLE_GROUPS.map((m) => (
+                                    <option key={m} value={m}>
+                                      {m}
+                                    </option>
+                                  ))}
+                                </select>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() =>
+                                      updatePlanDay(activePlanDay.day, (d) => {
+                                        const arr = [...d.exercises];
+                                        [arr[idx - 1], arr[idx]] = [
+                                          arr[idx],
+                                          arr[idx - 1],
+                                        ];
+                                        return { ...d, exercises: arr };
+                                      })
+                                    }
+                                    aria-label="Move up"
+                                    className="rounded-lg p-1 text-zinc-400 hover:text-white disabled:opacity-25"
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      idx === activePlanDay.exercises.length - 1
+                                    }
+                                    onClick={() =>
+                                      updatePlanDay(activePlanDay.day, (d) => {
+                                        const arr = [...d.exercises];
+                                        [arr[idx + 1], arr[idx]] = [
+                                          arr[idx],
+                                          arr[idx + 1],
+                                        ];
+                                        return { ...d, exercises: arr };
+                                      })
+                                    }
+                                    aria-label="Move down"
+                                    className="rounded-lg p-1 text-zinc-400 hover:text-white disabled:opacity-25"
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updatePlanDay(activePlanDay.day, (d) => ({
+                                        ...d,
+                                        exercises: d.exercises.filter(
+                                          (_, i) => i !== idx
+                                        ),
+                                      }))
+                                    }
+                                    aria-label={`Remove ${ex.name}`}
+                                    className="rounded-lg p-1 text-zinc-500 hover:text-rose-400"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                                <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
+                                  <span>Sets</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={10}
+                                    value={ex.sets}
+                                    onChange={(e) => {
+                                      const sets = Math.min(
+                                        10,
+                                        Math.max(1, Number(e.target.value) || 1)
+                                      );
+                                      updatePlanDay(activePlanDay.day, (d) => ({
+                                        ...d,
+                                        exercises: d.exercises.map((item, i) =>
+                                          i === idx ? { ...item, sets } : item
+                                        ),
+                                      }));
+                                    }}
+                                    className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
+                                  />
+                                </label>
+                                <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
+                                  <span>Reps</span>
+                                  <input
+                                    type="text"
+                                    value={ex.targetReps ?? ""}
+                                    placeholder="8-12"
+                                    onChange={(e) =>
+                                      updatePlanDay(activePlanDay.day, (d) => ({
+                                        ...d,
+                                        exercises: d.exercises.map((item, i) =>
+                                          i === idx
+                                            ? { ...item, targetReps: e.target.value }
+                                            : item
+                                        ),
+                                      }))
+                                    }
+                                    className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
+                                  />
+                                </label>
+                                <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
+                                  <span>{weightUnit}</span>
+                                  <input
+                                    type="number"
+                                    step="0.5"
+                                    min={0}
+                                    value={ex.targetWeight ?? ""}
+                                    placeholder="—"
+                                    onChange={(e) => {
+                                      const w = Number(e.target.value);
+                                      updatePlanDay(activePlanDay.day, (d) => ({
+                                        ...d,
+                                        exercises: d.exercises.map((item, i) =>
+                                          i === idx
+                                            ? {
+                                                ...item,
+                                                targetWeight:
+                                                  e.target.value && w > 0
+                                                    ? w
+                                                    : undefined,
+                                              }
+                                            : item
+                                        ),
+                                      }));
+                                    }}
+                                    className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
+                                  />
+                                </label>
+                                <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
+                                  <span>Rest(s)</span>
+                                  <input
+                                    type="number"
+                                    step="15"
+                                    min={15}
+                                    max={300}
+                                    value={ex.restSeconds ?? ""}
+                                    placeholder="90"
+                                    onChange={(e) => {
+                                      const r = Number(e.target.value);
+                                      updatePlanDay(activePlanDay.day, (d) => ({
+                                        ...d,
+                                        exercises: d.exercises.map((item, i) =>
+                                          i === idx
+                                            ? {
+                                                ...item,
+                                                restSeconds:
+                                                  e.target.value && r > 0
+                                                    ? r
+                                                    : undefined,
+                                              }
+                                            : item
+                                        ),
+                                      }));
+                                    }}
+                                    className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
+                                  />
+                                </label>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                                <input
+                                  type="text"
+                                  value={ex.rpe ?? ""}
+                                  placeholder="RPE / RIR (e.g. RPE 8)"
+                                  onChange={(e) =>
+                                    updatePlanDay(activePlanDay.day, (d) => ({
+                                      ...d,
+                                      exercises: d.exercises.map((item, i) =>
+                                        i === idx
+                                          ? { ...item, rpe: e.target.value }
+                                          : item
+                                      ),
+                                    }))
+                                  }
+                                  className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={ex.notes ?? ""}
+                                  placeholder="Form cue / tempo (e.g. 3s negative, pause)"
+                                  onChange={(e) =>
+                                    updatePlanDay(activePlanDay.day, (d) => ({
+                                      ...d,
+                                      exercises: d.exercises.map((item, i) =>
+                                        i === idx
+                                          ? { ...item, notes: e.target.value }
+                                          : item
+                                      ),
+                                    }))
+                                  }
+                                  className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 outline-none sm:col-span-2"
+                                />
                               </div>
                             </div>
                           ))}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <input
-                            type="text"
-                            value={planExName}
-                            onChange={(e) => setPlanExName(e.target.value)}
-                            placeholder="Add exercise to this day..."
-                            className="min-w-[140px] flex-1 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
-                          />
-                          <select
-                            value={planExMuscle}
-                            onChange={(e) =>
-                              setPlanExMuscle(e.target.value as MuscleGroup)
-                            }
-                            className="rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-xs text-white outline-none"
-                          >
-                            {MUSCLE_GROUPS.map((m) => (
-                              <option key={m} value={m}>
-                                {m}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="number"
-                            min={1}
-                            max={10}
-                            value={planExSets}
-                            onChange={(e) => setPlanExSets(e.target.value)}
-                            aria-label="New exercise sets"
-                            className="w-12 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
-                          />
-                          <input
-                            type="text"
-                            value={planExReps}
-                            onChange={(e) => setPlanExReps(e.target.value)}
-                            placeholder="8-12"
-                            aria-label="New exercise reps"
-                            className="w-14 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nm = planExName.trim();
-                              if (!nm) return;
-                              updatePlanDay(activePlanDay.day, (d) => ({
-                                ...d,
-                                isRest: false,
-                                exercises: [
-                                  ...d.exercises,
-                                  {
-                                    name: nm,
-                                    muscleGroup: planExMuscle,
-                                    sets: Math.min(
-                                      10,
-                                      Math.max(1, Number(planExSets) || 3)
-                                    ),
-                                    targetReps: planExReps.trim() || undefined,
-                                  },
-                                ],
-                              }));
-                              setPlanExName("");
-                            }}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Add
-                          </button>
+                        <div className="space-y-1.5 rounded-xl border border-dashed border-white/10 bg-black/30 p-2.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Add Exercise to {activePlanDay.day.toUpperCase()}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={planExName}
+                              onChange={(e) => setPlanExName(e.target.value)}
+                              placeholder="Exercise name..."
+                              className="min-w-[140px] flex-1 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+                            />
+                            <select
+                              value={planExMuscle}
+                              onChange={(e) =>
+                                setPlanExMuscle(e.target.value as MuscleGroup)
+                              }
+                              className="rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-xs text-white outline-none"
+                            >
+                              {MUSCLE_GROUPS.map((m) => (
+                                <option key={m} value={m}>
+                                  {m}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min={1}
+                              max={10}
+                              value={planExSets}
+                              onChange={(e) => setPlanExSets(e.target.value)}
+                              placeholder="Sets"
+                              aria-label="New exercise sets"
+                              className="w-12 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={planExReps}
+                              onChange={(e) => setPlanExReps(e.target.value)}
+                              placeholder="8-12"
+                              aria-label="New exercise reps"
+                              className="w-14 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.5"
+                              min={0}
+                              value={planExWeight}
+                              onChange={(e) => setPlanExWeight(e.target.value)}
+                              placeholder={`Weight (${weightUnit})`}
+                              className="w-24 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
+                            />
+                            <input
+                              type="number"
+                              step="15"
+                              min={15}
+                              value={planExRest}
+                              onChange={(e) => setPlanExRest(e.target.value)}
+                              placeholder="Rest (s)"
+                              className="w-20 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={planExRpe}
+                              onChange={(e) => setPlanExRpe(e.target.value)}
+                              placeholder="RPE (e.g. RPE 8)"
+                              className="w-24 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={planExNotes}
+                              onChange={(e) => setPlanExNotes(e.target.value)}
+                              placeholder="Cue / tempo (optional)"
+                              className="min-w-[120px] flex-1 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nm = planExName.trim();
+                                if (!nm) return;
+                                const wNum = Number(planExWeight);
+                                const rNum = Number(planExRest);
+                                updatePlanDay(activePlanDay.day, (d) => ({
+                                  ...d,
+                                  isRest: false,
+                                  exercises: [
+                                    ...d.exercises,
+                                    {
+                                      name: nm,
+                                      muscleGroup: planExMuscle,
+                                      sets: Math.min(
+                                        10,
+                                        Math.max(1, Number(planExSets) || 3)
+                                      ),
+                                      targetReps: planExReps.trim() || undefined,
+                                      targetWeight:
+                                        planExWeight && wNum > 0
+                                          ? wNum
+                                          : undefined,
+                                      restSeconds:
+                                        planExRest && rNum > 0 ? rNum : undefined,
+                                      rpe: planExRpe.trim() || undefined,
+                                      notes: planExNotes.trim() || undefined,
+                                    },
+                                  ],
+                                }));
+                                setPlanExName("");
+                                setPlanExWeight("");
+                                setPlanExRpe("");
+                                setPlanExNotes("");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Add
+                            </button>
+                          </div>
                         </div>
                       </>
                     )}
@@ -755,7 +1073,10 @@ export default function WorkoutTracker({
                       <span className="text-[11px] text-zinc-400">
                         {activePlanDay.isRest
                           ? "Rest & Recovery"
-                          : `${activePlanDay.exercises.length} exercises`}
+                          : `${activePlanDay.exercises.length} exercises · ${activePlanDay.exercises.reduce(
+                              (s, e) => s + (e.sets || 0),
+                              0
+                            )} total sets`}
                       </span>
                     </div>
                     {activePlanDay.notes && (
@@ -764,15 +1085,51 @@ export default function WorkoutTracker({
                       </p>
                     )}
                     {!activePlanDay.isRest && activePlanDay.exercises.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-2.5 space-y-1.5">
                         {activePlanDay.exercises.map((ex, i) => (
-                          <span
+                          <div
                             key={`${ex.name}-${i}`}
-                            className="rounded-lg border border-white/[0.07] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-200"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-[11px]"
                           >
-                            {ex.name} · {ex.sets}
-                            {ex.targetReps ? `×${ex.targetReps}` : " sets"}
-                          </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-zinc-100">
+                                  {ex.name}
+                                </span>
+                                <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                                  {ex.muscleGroup}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap gap-2 text-[10px] text-zinc-400 tabular-nums">
+                                <span>
+                                  {ex.sets}
+                                  {ex.targetReps ? ` × ${ex.targetReps}` : " sets"}
+                                </span>
+                                {ex.targetWeight ? (
+                                  <span>
+                                    · {ex.targetWeight} {weightUnit}
+                                  </span>
+                                ) : null}
+                                {ex.restSeconds ? (
+                                  <span>· {ex.restSeconds}s rest</span>
+                                ) : null}
+                                {ex.rpe ? <span>· {ex.rpe}</span> : null}
+                                {ex.notes ? (
+                                  <span className="text-zinc-300">
+                                    · {ex.notes}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setFormGuideTopic(ex.name)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/20"
+                            >
+                              <PlayCircle className="h-3 w-3" />
+                              Show Form
+                            </button>
+                          </div>
                         ))}
                       </div>
                     )}
