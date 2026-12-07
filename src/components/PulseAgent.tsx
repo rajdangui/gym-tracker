@@ -64,7 +64,7 @@ const TAB_PROMPTS: Record<NavTab, string[]> = {
   ],
   workout: [
     "Hey!! Wanna talk about this with me?",
-    "Say 'Start push day' and I'll set up your session!",
+    "Paste your weekly split or ask me to pick a workout for you!",
   ],
   calories: [
     "Hey!! Wanna talk about this with me?",
@@ -88,7 +88,7 @@ const QUICK_SUGGESTIONS: Record<NavTab, string[]> = {
   overview: [
     "I drink 3L water every day, remind me on proper times",
     "Set my goal to 2200 kcal and 160g protein",
-    "Start a push day workout",
+    "Start an upper body workout",
   ],
   water: [
     "I drink 3L water every day, remind me on proper times",
@@ -101,9 +101,9 @@ const QUICK_SUGGESTIONS: Record<NavTab, string[]> = {
     "Open overview",
   ],
   workout: [
-    "Start a push day workout",
-    "Start a pull day workout",
-    "Start a leg day workout",
+    "Start an upper body workout",
+    "Start a full body workout",
+    "Start a HIIT & conditioning workout",
   ],
   calories: [
     "I ate 2 eggs and toast for breakfast",

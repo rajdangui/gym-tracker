@@ -157,8 +157,9 @@ Security & Safety Rules:
     const candidates: Array<{
       provider: string;
       endpoint: string;
-      token: string;
+      token?: string;
       model: string;
+      withTools: boolean;
     }> = [];
 
     if (gatewayToken) {
@@ -167,6 +168,7 @@ Security & Safety Rules:
         endpoint: AI_GATEWAY_URL,
         token: gatewayToken,
         model: DEFAULT_GATEWAY_MODEL,
+        withTools: true,
       });
     }
     if (mistralKey) {
@@ -175,31 +177,47 @@ Security & Safety Rules:
         endpoint: "https://api.mistral.ai/v1/chat/completions",
         token: mistralKey,
         model: "mistral-small-latest",
+        withTools: true,
       });
     }
+    // Free zero-key conversational AI fallback if primary providers are unavailable/unfunded
+    candidates.push({
+      provider: "pollinations",
+      endpoint: "https://text.pollinations.ai/openai",
+      model: "openai",
+      withTools: false,
+    });
 
     for (const candidate of candidates) {
       try {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (candidate.token) {
+          headers.Authorization = `Bearer ${candidate.token}`;
+        }
+
+        const payloadBody: Record<string, unknown> = {
+          model: candidate.model,
+          temperature: 0.5,
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...messages.map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+          ],
+        };
+        if (candidate.withTools) {
+          payloadBody.tools = AGENT_TOOLS;
+          payloadBody.tool_choice = "auto";
+        }
+
         const aiRes = await fetch(candidate.endpoint, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${candidate.token}`,
-          },
-          body: JSON.stringify({
-            model: candidate.model,
-            temperature: 0.5,
-            tools: AGENT_TOOLS,
-            tool_choice: "auto",
-            messages: [
-              { role: "system", content: systemPrompt },
-              ...messages.map((m) => ({
-                role: m.role,
-                content: m.content,
-              })),
-            ],
-          }),
-          signal: AbortSignal.timeout(15000),
+          headers,
+          body: JSON.stringify(payloadBody),
+          signal: AbortSignal.timeout(12000),
         });
 
         if (aiRes.status === 429) {

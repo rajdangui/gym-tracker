@@ -578,11 +578,21 @@ export function runLocalAgentFallback(
     }
   }
 
-  // 11. Conversational greetings & general fitness Q&A
+  // 11. Conversational greetings, gym machine/exercise Q&A & general fitness Q&A
+  if (
+    /\b(lateral\s*raise|side\s*raise)\b/.test(lower) &&
+    /\b(machine|stand|standing|head|pad|chest)\b/.test(lower)
+  ) {
+    return {
+      reply:
+        "That's the **Standing Lateral Raise Machine** (often a chest/forehead-supported lateral raise machine like Panatta, Prime, or Matrix)! Leaning your forehead/chest against the pad stops momentum and isolates your side delts (medial deltoids).\n\nForm tips:\n• Lead with your elbows, not your wrists, and raise to ~shoulder height.\n• Keep traps relaxed (don't shrug) and control the 2-second lowering phase.\n\nWant me to add **Standing Machine Lateral Raises** to your workout?",
+      actions: [],
+    };
+  }
   if (/^(hi|hello|hey|yo|sup|good\s*(morning|afternoon|evening))\b/.test(lower)) {
     return {
       reply:
-        "Hey! Great to see you. How's your day going? Ask me anything—from general questions, meal ideas, and training science to setting up your water reminders or logging a workout!",
+        "Hey! Great to see you. How's your day going? Ask me anything—from gym machines, exercise form, and meal ideas to setting up your weekly workout split or water reminders!",
       actions: [],
     };
   }
@@ -602,7 +612,7 @@ export function runLocalAgentFallback(
 
   return {
     reply:
-      "I'm Pulse, your all-rounder AI assistant! You can chat with me about anything or ask me to control the app, like:\n• \"I drink 3L water every day, remind me on proper times\"\n• \"I ate 2 eggs and toast for breakfast\"\n• \"Log 8500 steps and 7.5 hours sleep\"\n• \"Switch units to lbs and inches\"\n• \"Start a push day workout\"",
+      "I'm Pulse, your all-rounder AI assistant! You can ask me fitness/nutrition questions or tell me to control the app, like:\n• \"I drink 3L water every day, remind me on proper times\"\n• \"I ate 2 eggs and toast for breakfast\"\n• \"Log 8500 steps and 7.5 hours sleep\"\n• \"Start an upper body workout\" or paste your full weekly split!",
     actions: [],
   };
 }
