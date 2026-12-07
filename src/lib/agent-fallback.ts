@@ -129,6 +129,169 @@ function parseWeeklyPlanFromText(text: string): WeeklyPlanDay[] | null {
   return trainingDays >= 1 ? ordered : null;
 }
 
+function parseBlockPlanWithoutDayLabels(text: string): WeeklyPlanDay[] | null {
+  const blocks = text
+    .split(/\r?\n\s*\r?\n+/)
+    .map((b) =>
+      b
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+    )
+    .filter((lines) => lines.length >= 2);
+
+  if (blocks.length < 2) return null;
+
+  const days: WeeklyPlanDay[] = [];
+  for (let i = 0; i < Math.min(blocks.length, 7); i++) {
+    const lines = blocks[i];
+    const header = lines[0].replace(/[:–-]+$/, "").trim().slice(0, 60);
+    const isRest = /\b(?:rest|off|recovery)\b/i.test(header);
+    const exercises: WeeklyPlanExercise[] = [];
+    for (const raw of lines.slice(1)) {
+      const cleaned = raw.replace(/^[-*•\d.)\s]+/, "").trim();
+      if (!cleaned || cleaned.length < 2) continue;
+      const setsReps = cleaned.match(/(\d+)\s*[x×]\s*(\d+(?:-\d+)?)/i);
+      const sets = setsReps ? Math.min(10, Math.max(1, Number(setsReps[1]))) : 3;
+      const targetReps = setsReps ? setsReps[2] : undefined;
+      const name = cleaned
+        .replace(/\s*\(?\d+\s*[x×]\s*\d+(?:-\d+)?(?:\s*reps?)?\)?/gi, "")
+        .replace(/[:–-]+$/, "")
+        .trim()
+        .slice(0, 60);
+      if (name.length >= 2) {
+        exercises.push({
+          name,
+          muscleGroup: inferMuscleGroup(name),
+          sets,
+          targetReps,
+        });
+      }
+    }
+    days.push({
+      day: DAY_ALIASES[i].key,
+      title: header || `Day ${i + 1}`,
+      isRest: isRest || exercises.length === 0,
+      exercises,
+    });
+  }
+
+  // Pad remaining days of the week as Rest
+  for (let i = days.length; i < 7; i++) {
+    days.push({
+      day: DAY_ALIASES[i].key,
+      title: "Rest & Recovery",
+      isRest: true,
+      exercises: [],
+    });
+  }
+
+  return days.some((d) => !d.isRest && d.exercises.length > 0) ? days : null;
+}
+
+function identifySplitType(days: WeeklyPlanDay[]): {
+  splitName: string;
+  balanceNote: string;
+} {
+  const active = days.filter((d) => !d.isRest);
+  const titlesJoined = active.map((d) => d.title.toLowerCase()).join(" | ");
+  const allMuscles = new Set<MuscleGroup>();
+  for (const d of active) {
+    for (const ex of d.exercises) allMuscles.add(ex.muscleGroup);
+  }
+
+  let splitName = "Custom Hybrid Split";
+  if (/\bupper\b/.test(titlesJoined) && /\blower\b/.test(titlesJoined)) {
+    splitName = `Upper / Lower ${active.length}-Day Split`;
+  } else if (
+    /\bpush\b/.test(titlesJoined) &&
+    /\bpull\b/.test(titlesJoined) &&
+    /\blegs?\b/.test(titlesJoined)
+  ) {
+    splitName = `Push / Pull / Legs (${active.length}-Day PPL)`;
+  } else if (
+    /\bchest\b.*\bback\b|\bback\b.*\bchest\b/.test(titlesJoined) &&
+    /\bshoulder/.test(titlesJoined)
+  ) {
+    splitName = `Arnold Split (${active.length}-Day)`;
+  } else if (
+    active.length >= 4 &&
+    /\bchest\b/.test(titlesJoined) &&
+    /\bback\b/.test(titlesJoined) &&
+    (/\barm|\bbicep|\btricep/.test(titlesJoined) || /\bshoulder/.test(titlesJoined))
+  ) {
+    splitName = `Body-Part (Bro) ${active.length}-Day Split`;
+  } else if (/\b5x5\b|\bsquat\b|\bdeadlift\b|\bbench\b|\bpowerlift|\bstrength\b/.test(titlesJoined)) {
+    splitName = `Strength / Powerlifting ${active.length}-Day Split`;
+  } else if (/\bhiit\b|\bconditioning\b|\bcardio\b|\bcircuit\b/.test(titlesJoined)) {
+    splitName = `HIIT & Conditioning ${active.length}-Day Split`;
+  } else if (
+    /\bfull\s*body\b/.test(titlesJoined) ||
+    active.every((d) => new Set(d.exercises.map((e) => e.muscleGroup)).size >= 3)
+  ) {
+    splitName = `Full Body ${active.length}-Day Split`;
+  }
+
+  const missing: string[] = [];
+  if (!allMuscles.has("Legs")) missing.push("Legs");
+  if (!allMuscles.has("Back")) missing.push("Back (pulling)");
+  if (!allMuscles.has("Chest") && !allMuscles.has("Shoulders")) {
+    missing.push("Chest/Shoulders (pushing)");
+  }
+
+  const balanceNote =
+    missing.length > 0
+      ? `Heads-up: I noticed low/no direct volume for ${missing.join(
+          " & "
+        )} — consider adding a few sets so your physique & joints stay balanced.`
+      : "Muscle-group balance looks solid across push, pull, and lower-body work.";
+
+  return { splitName, balanceNote };
+}
+
+function parseSingleSessionFromLines(text: string): {
+  title: string;
+  exercises: Array<{ name: string; muscleGroup: MuscleGroup }>;
+} | null {
+  const lines = text
+    .split(/\r?\n|[,;]+/)
+    .map((l) => l.replace(/^[-*•\d.)\s]+/, "").trim())
+    .filter((l) => l.length >= 3);
+
+  const hasSetsNotation = /\d+\s*[x×]\s*\d+/i.test(text);
+  if (lines.length < 2 || (!hasSetsNotation && lines.length < 3)) return null;
+
+  const exercises: Array<{ name: string; muscleGroup: MuscleGroup }> = [];
+  for (const line of lines.slice(0, 12)) {
+    if (/\b(?:ate|eat|calories|kcal|water|ml|sleep|steps)\b/i.test(line)) {
+      return null;
+    }
+    const name = line
+      .replace(/\s*\(?\d+\s*[x×]\s*\d+(?:-\d+)?(?:\s*reps?)?\)?/gi, "")
+      .replace(/[:–-]+$/, "")
+      .trim()
+      .slice(0, 60);
+    if (name.length >= 3) {
+      exercises.push({ name, muscleGroup: inferMuscleGroup(name) });
+    }
+  }
+
+  if (exercises.length < 2) return null;
+
+  const groups = new Set(exercises.map((e) => e.muscleGroup));
+  let title = "Custom Session";
+  if (groups.size >= 3 && groups.has("Legs")) title = "Full Body Session";
+  else if (groups.has("Legs") && groups.size <= 2) title = "Lower Body / Leg Day";
+  else if (groups.has("Chest") && groups.has("Back")) title = "Chest & Back (Arnold)";
+  else if (groups.has("Chest") && groups.has("Shoulders")) title = "Push Day";
+  else if (groups.has("Chest") && groups.has("Arms")) title = "Chest & Triceps";
+  else if (groups.has("Back") && groups.has("Arms")) title = "Back & Biceps";
+  else if (groups.has("Shoulders") && groups.has("Arms")) title = "Shoulders & Arms";
+  else if (groups.size === 1) title = `${Array.from(groups)[0]} Day`;
+
+  return { title, exercises };
+}
+
 function parseLitersOrMl(text: string): number | null {
   const literMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:l|liter|liters|litre|litres)\b/i);
   if (literMatch) {
@@ -260,12 +423,15 @@ export function runLocalAgentFallback(
     };
   }
 
-  // 6. Full Weekly Workout Plan detection (MUST run before single-day Push/Pull/Legs check)
-  const parsedWeekly = parseWeeklyPlanFromText(userMessage);
+  // 6. Full Weekly Workout Plan detection (MUST run before single-day check)
+  const parsedWeekly =
+    parseWeeklyPlanFromText(userMessage) ??
+    parseBlockPlanWithoutDayLabels(userMessage);
   if (parsedWeekly) {
     const trainingDays = parsedWeekly.filter((d) => !d.isRest);
     const restDays = parsedWeekly.length - trainingDays.length;
     const totalExercises = trainingDays.reduce((s, d) => s + d.exercises.length, 0);
+    const { splitName, balanceNote } = identifySplitType(parsedWeekly);
     const summaryLines = parsedWeekly
       .map((d) =>
         d.isRest
@@ -278,7 +444,22 @@ export function runLocalAgentFallback(
     actions.push({ type: "navigate", tab: "workout" });
 
     return {
-      reply: `Awesome split! I parsed your ${trainingDays.length}-day training week (${restDays} rest days, ${totalExercises} exercises total):\n\n${summaryLines}\n\nCoaching tips:\n1. Start each session with your heaviest compound lift first while fresh, and use the 90–120s Rest Timer between sets.\n2. Aim to add +1 rep or +2.5 kg/5 lb when you hit the top of your rep range on all sets.\n3. Keep protein around 1.6–2.0 g/kg and stay hydrated so recovery keeps up.\n\nTap Confirm below to save this 7-day plan into your Workout tab!`,
+      reply: `I identified this as a **${splitName}** (${trainingDays.length} training days, ${restDays} rest days, ${totalExercises} exercises):\n\n${summaryLines}\n\n${balanceNote}\n\nCoaching tips:\n1. Start each session with your heaviest compound lift first while fresh, and use the 90–120s Rest Timer between sets.\n2. Aim to add +1 rep or +2.5 kg/5 lb when you hit the top of your rep range on all sets.\n\nTap Confirm below to save this 7-day plan into your Workout tab!`,
+      actions,
+    };
+  }
+
+  // 6b. Pasted single-session exercise list (auto-identify split name)
+  const parsedSession = parseSingleSessionFromLines(userMessage);
+  if (parsedSession) {
+    actions.push({
+      type: "start_workout",
+      title: parsedSession.title,
+      exercises: parsedSession.exercises,
+    });
+    actions.push({ type: "navigate", tab: "workout" });
+    return {
+      reply: `This looks like a **${parsedSession.title}** (${parsedSession.exercises.length} exercises)! Tap Confirm below to load these exact exercises into your Workout tab.`,
       actions,
     };
   }
