@@ -164,6 +164,7 @@ export default function GymTrackerApp() {
   const [splashFading, setSplashFading] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const [tabRefreshKey, setTabRefreshKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
   const [dateJumpOpen, setDateJumpOpen] = useState(false);
   const [state, setState] = useState<TrackerState>(() => createEmptyState());
@@ -674,15 +675,17 @@ export default function GymTrackerApp() {
     try {
       if (session) {
         await handleManualSync();
+      } else {
+        setState(loadTrackerState());
       }
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
-        await reg?.update();
+        void reg?.update();
       }
     } catch {
-      // Proceed to reload cleanly
+      // Fall back to re-mounting active tab view cleanly
     }
-    window.location.reload();
+    setTabRefreshKey((k) => k + 1);
   }, [session, handleManualSync]);
 
   if (!mounted) {
@@ -972,7 +975,7 @@ export default function GymTrackerApp() {
 
         {/* Active View Container */}
         <main
-          key={activeTab}
+          key={`${activeTab}-${tabRefreshKey}`}
           className="animate-view-in mx-auto w-full min-w-0 max-w-6xl overflow-x-clip px-3.5 py-5 sm:px-6 lg:px-8 lg:py-8"
         >
           {waterReminderBanner && (
