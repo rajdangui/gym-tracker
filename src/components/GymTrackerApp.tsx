@@ -72,7 +72,6 @@ import WaterTracker from "./WaterTracker";
 import ProgressSettings from "./ProgressSettings";
 import PwaInstallButton from "./PwaInstallButton";
 import ProfileCalculators from "./ProfileCalculators";
-import WeightUnitToggle from "./WeightUnitToggle";
 import AppSettings from "./AppSettings";
 import SupplementTracker from "./SupplementTracker";
 
@@ -844,11 +843,6 @@ export default function GymTrackerApp() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
-                <WeightUnitToggle
-                  unit={state.goals.weightUnit}
-                  onChange={handleChangeWeightUnit}
-                  compact
-                />
                 <button
                   type="button"
                   onClick={() => setActiveTab("profile")}
@@ -931,10 +925,6 @@ export default function GymTrackerApp() {
 
             {/* Desktop Right Controls */}
             <div className="hidden items-center gap-2 lg:flex">
-              <WeightUnitToggle
-                unit={state.goals.weightUnit}
-                onChange={handleChangeWeightUnit}
-              />
               <PwaInstallButton />
 
               {!hasStarted ? (
