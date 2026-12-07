@@ -1,4 +1,5 @@
 import type { MuscleGroup } from "@/types/tracker";
+import { scoreSearchMatch } from "@/lib/search-seo";
 
 export interface ExerciseSuggestion {
   name: string;
@@ -55,6 +56,7 @@ export const CURATED_EXERCISES: CuratedExercise[] = [
   { name: "Overhead Barbell Press (OHP)", muscleGroup: "Shoulders", aliases: ["ohp", "overhead press", "military press"] },
   { name: "Seated Dumbbell Shoulder Press", muscleGroup: "Shoulders", aliases: ["shoulder press", "db shoulder"] },
   { name: "Dumbbell Lateral Raises", muscleGroup: "Shoulders", aliases: ["lateral raise", "side raise", "lat raise"] },
+  { name: "Standing Lateral Raise Machine", muscleGroup: "Shoulders", aliases: ["lateral raise machine", "standing lateral raise", "shoulder lateral machine", "machine side raise"] },
   { name: "Cable Lateral Raises", muscleGroup: "Shoulders", aliases: ["cable lateral"] },
   { name: "Cable Face Pulls", muscleGroup: "Shoulders", aliases: ["face pull", "rear delt"] },
   { name: "Reverse Pec Deck (Rear Delt Fly)", muscleGroup: "Shoulders", aliases: ["rear delt fly", "reverse fly"] },
@@ -105,20 +107,16 @@ export const WORKOUT_TITLE_SUGGESTIONS: string[] = [
 ];
 
 export function searchLocalExercises(query: string): ExerciseSuggestion[] {
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   if (!q) return [];
 
   const scored: Array<{ score: number; item: ExerciseSuggestion }> = [];
   for (const ex of CURATED_EXERCISES) {
-    const nameLower = ex.name.toLowerCase();
-    const mgLower = ex.muscleGroup.toLowerCase();
-    let score = 0;
-
-    if (nameLower.startsWith(q)) score = 100;
-    else if (nameLower.includes(q)) score = 80;
-    else if (ex.aliases?.some((a) => a.startsWith(q))) score = 75;
-    else if (ex.aliases?.some((a) => a.includes(q))) score = 65;
-    else if (mgLower.includes(q)) score = 40;
+    const score = scoreSearchMatch(q, {
+      name: ex.name,
+      aliases: ex.aliases,
+      extraText: ex.muscleGroup,
+    });
 
     if (score > 0) {
       scored.push({
@@ -130,14 +128,19 @@ export function searchLocalExercises(query: string): ExerciseSuggestion[] {
 
   return scored
     .sort((a, b) => b.score - a.score)
-    .slice(0, 8)
+    .slice(0, 10)
     .map((s) => s.item);
 }
 
 export function searchLocalWorkoutTitles(query: string): string[] {
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   if (!q) return WORKOUT_TITLE_SUGGESTIONS.slice(0, 6);
-  return WORKOUT_TITLE_SUGGESTIONS.filter((t) =>
-    t.toLowerCase().includes(q)
-  ).slice(0, 6);
+  return WORKOUT_TITLE_SUGGESTIONS.map((t) => ({
+    title: t,
+    score: scoreSearchMatch(q, { name: t }),
+  }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6)
+    .map((x) => x.title);
 }

@@ -26,6 +26,7 @@ import type {
   UserProfile,
   WeightUnit,
 } from "@/types/tracker";
+import { searchLocalSupplements } from "@/lib/supplement-db";
 import type { BarcodeProductNutrition } from "@/app/api/barcode-lookup/route";
 import {
   detectBarcodeFromFile,
@@ -338,11 +339,7 @@ export default function SupplementTracker({
       return;
     }
 
-    const lower = q.toLowerCase();
-    const localMatches = SUPPLEMENT_PRESETS.filter((p) =>
-      p.name.toLowerCase().includes(lower)
-    );
-    setSupSuggestions(localMatches);
+    setSupSuggestions(searchLocalSupplements(q));
 
     if (q.length < 2 || !showSupDropdown) return;
 

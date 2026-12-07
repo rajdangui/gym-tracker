@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { type FoodLookupItem, searchLocalFoods } from "@/lib/nutrition-db";
+import { normalizeSearchText, scoreSearchMatch } from "@/lib/search-seo";
 import {
   checkScopedRateLimit,
   getClientIp,
@@ -90,7 +91,30 @@ export async function GET(request: NextRequest) {
     // Return local curated results immediately if Open Food Facts times out
   }
 
+  const combined = [...localResults, ...remoteResults];
+  const seen = new Set<string>();
+  const ranked: Array<{ score: number; item: FoodLookupItem }> = [];
+
+  for (const item of combined) {
+    const key = normalizeSearchText(`${item.name} ${item.brand ?? ""}`);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+
+    const matchScore = scoreSearchMatch(query, {
+      name: item.name,
+      aliases: item.brand ? [item.brand] : undefined,
+      extraText: item.servingLabel,
+    });
+    const sourceBoost = item.source === "curated" ? 120 : 0;
+    ranked.push({
+      score: matchScore + sourceBoost,
+      item,
+    });
+  }
+
+  ranked.sort((a, b) => b.score - a.score);
+
   return NextResponse.json({
-    items: [...localResults, ...remoteResults].slice(0, 14),
+    items: ranked.slice(0, 16).map((r) => r.item),
   });
 }

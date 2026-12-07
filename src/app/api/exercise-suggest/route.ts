@@ -6,49 +6,16 @@ import {
   searchLocalWorkoutTitles,
 } from "@/lib/exercise-db";
 import {
+  type SupplementSuggestion,
+  searchLocalSupplements,
+} from "@/lib/supplement-db";
+import {
   checkScopedRateLimit,
   getClientIp,
   rateLimitResponse,
 } from "@/lib/agent-security";
 
-export interface SupplementSuggestion {
-  name: string;
-  dosage: string;
-  timing: SupplementTiming;
-  notes?: string;
-  source: "curated" | "mistral";
-}
-
-const LOCAL_SUPPLEMENTS: SupplementSuggestion[] = [
-  { name: "Creatine Monohydrate", dosage: "5g", timing: "Post-Workout", notes: "Strength, power & recovery", source: "curated" },
-  { name: "Whey Protein Isolate", dosage: "1 scoop (30g)", timing: "Post-Workout", notes: "Fast-digesting protein", source: "curated" },
-  { name: "Whey Protein Concentrate", dosage: "1 scoop (30g)", timing: "Post-Workout", notes: "Daily protein boost", source: "curated" },
-  { name: "Casein Protein", dosage: "1 scoop (30g)", timing: "Before Bed", notes: "Slow-release overnight protein", source: "curated" },
-  { name: "Omega-3 Fish Oil", dosage: "2000 mg", timing: "With Meal", notes: "Joint, heart & brain health", source: "curated" },
-  { name: "Vitamin D3 + K2", dosage: "2000 IU", timing: "Morning", notes: "Bone, immune & hormone support", source: "curated" },
-  { name: "Magnesium Glycinate", dosage: "400 mg", timing: "Before Bed", notes: "Sleep quality & muscle relaxation", source: "curated" },
-  { name: "Pre-Workout", dosage: "1 scoop", timing: "Pre-Workout", notes: "Energy, focus & pump", source: "curated" },
-  { name: "Citrulline Malate", dosage: "6g", timing: "Pre-Workout", notes: "Blood flow & endurance", source: "curated" },
-  { name: "Beta-Alanine", dosage: "3.2g", timing: "Pre-Workout", notes: "Muscular endurance", source: "curated" },
-  { name: "Electrolytes", dosage: "1 serving", timing: "Pre-Workout", notes: "Hydration & cramp prevention", source: "curated" },
-  { name: "Zinc Picolinate", dosage: "15-30 mg", timing: "With Meal", notes: "Immune & recovery support", source: "curated" },
-  { name: "Ashwagandha KSM-66", dosage: "600 mg", timing: "Before Bed", notes: "Stress & recovery", source: "curated" },
-  { name: "Multivitamin", dosage: "1 serving", timing: "Morning", notes: "Daily micronutrient coverage", source: "curated" },
-  { name: "Caffeine", dosage: "200 mg", timing: "Pre-Workout", notes: "Alertness & training output", source: "curated" },
-  { name: "L-Theanine", dosage: "200 mg", timing: "Morning", notes: "Calm focus with caffeine", source: "curated" },
-  { name: "Collagen Peptides", dosage: "10g", timing: "Morning", notes: "Joint, tendon & skin support", source: "curated" },
-  { name: "Melatonin", dosage: "1-3 mg", timing: "Before Bed", notes: "Sleep onset support", source: "curated" },
-];
-
-function searchLocalSupplements(query: string): SupplementSuggestion[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return LOCAL_SUPPLEMENTS.slice(0, 6);
-  const starts = LOCAL_SUPPLEMENTS.filter((s) => s.name.toLowerCase().startsWith(q));
-  const includes = LOCAL_SUPPLEMENTS.filter(
-    (s) => !s.name.toLowerCase().startsWith(q) && s.name.toLowerCase().includes(q)
-  );
-  return [...starts, ...includes].slice(0, 6);
-}
+export type { SupplementSuggestion };
 
 const MUSCLE_GROUPS: MuscleGroup[] = [
   "Chest",
