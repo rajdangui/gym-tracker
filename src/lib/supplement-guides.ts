@@ -253,11 +253,20 @@ export const SUPPLEMENT_TIER_LIST: SupplementGuideEntry[] = [
   },
 ];
 
+export interface DetailedDosageProtocol {
+  maintenance: string;
+  rampOrLoading: string;
+  timingAndPairing: string;
+  upperLimitAndCycling: string;
+  avoidOrCaution: string;
+}
+
 export interface PersonalizedSupplementAdvice {
   entry: SupplementGuideEntry;
   verdict: RecommendationVerdict;
   personalizedDosage: string;
   personalizedReason: string;
+  detailedProtocol: DetailedDosageProtocol;
 }
 
 export function findSupplementGuide(name: string): SupplementGuideEntry {
@@ -392,10 +401,194 @@ export function getPersonalizedSupplementAdvice(
   const personalizedReason =
     reasons.length > 0 ? reasons.join(" ") : entry.verdictSummary;
 
+  const detailedProtocol = buildDetailedProtocol(
+    entry,
+    weightKg,
+    age,
+    goal,
+    climate
+  );
+
   return {
     entry,
     verdict,
     personalizedDosage,
     personalizedReason,
+    detailedProtocol,
   };
+}
+
+function buildDetailedProtocol(
+  entry: SupplementGuideEntry,
+  weightKg: number | null,
+  age: number | null,
+  goal: string | null,
+  climate: string | null
+): DetailedDosageProtocol {
+  const wLabel = weightKg ? `${Math.round(weightKg)} kg` : "your body weight";
+
+  switch (entry.id) {
+    case "creatine": {
+      const maintG = weightKg
+        ? Math.min(7, Math.max(3, Math.round(weightKg * 0.045 * 2) / 2))
+        : 5;
+      const loadTotalG = weightKg
+        ? Math.min(25, Math.max(15, Math.round(weightKg * 0.3)))
+        : 20;
+      const loadPerDose = Math.round((loadTotalG / 4) * 10) / 10;
+      return {
+        maintenance: `${maintG}g once daily (~0.03–0.05 g/kg for ${wLabel}), taken every day including rest days.`,
+        rampOrLoading: `Optional loading: ~${loadTotalG}g/day split into 4 doses of ~${loadPerDose}g for 5–7 days to saturate in 1 week; or skip loading and take ${maintG}g/day to saturate smoothly in 3–4 weeks without stomach upset.`,
+        timingAndPairing:
+          "Take post-workout or with a carb/protein meal for slightly better uptake. Dissolve fully in water and add +300–500 ml daily water.",
+        upperLimitAndCycling:
+          "No cycling needed for healthy adults. Stick to Creatine Monohydrate (Creapure or micronized); avoid overpriced 'buffered' or liquid forms.",
+        avoidOrCaution:
+          age !== null && age < 18
+            ? `At age ${age} (<18), check with a doctor/parent first. Anyone with pre-existing kidney disease should consult a physician.`
+            : "Safe for long-term use in healthy adults; anyone with pre-existing kidney disease should consult a physician first.",
+      };
+    }
+    case "whey": {
+      const targetG = weightKg
+        ? Math.round(weightKg * (goal === "lose" ? 2.0 : 1.8))
+        : 140;
+      return {
+        maintenance: `1–2 scoops (24–50g protein) daily only as needed to reach ~${targetG}g total daily protein.`,
+        rampOrLoading:
+          "No loading needed. Start with 1 scoop/day if new to whey to check digestion, then adjust based on whole-food protein intake.",
+        timingAndPairing:
+          "Within 1–2 hours post-workout or blended into oats/snacks. Use Whey Isolate if lactose-sensitive; mix with water when cutting or milk when bulking.",
+        upperLimitAndCycling:
+          "No cycling needed — it's dairy protein food. Aim to get at least 60–70% of daily protein from whole foods (eggs, chicken, paneer, fish, dal/soy).",
+        avoidOrCaution:
+          "Avoid if allergic to dairy/milk proteins (use pea/rice or soy isolate instead).",
+      };
+    }
+    case "vitd3":
+      return {
+        maintenance:
+          "1000–2000 IU (25–50 mcg) daily maintenance; 2000–4000 IU short-term only if blood 25(OH)D levels test deficient.",
+        rampOrLoading:
+          "No self-loading megadoses — get a 25-hydroxy Vitamin D blood test first if you suspect severe deficiency (<20 ng/mL).",
+        timingAndPairing:
+          "Take in the morning or lunch with a fat-containing meal (eggs, nuts, avocado, ghee/oil); Vitamin D is fat-soluble.",
+        upperLimitAndCycling:
+          "Keep under 4000 IU/day for long-term daily use without medical supervision; re-test blood levels every 6–12 months.",
+        avoidOrCaution:
+          "High-dose Vitamin D without Vitamin K2 or medical oversight can raise blood calcium (hypercalcemia).",
+      };
+    case "omega3":
+      return {
+        maintenance:
+          "1000–2000 mg combined EPA + DHA daily (check the back label — 1000 mg 'fish oil' often only has ~300 mg EPA+DHA).",
+        rampOrLoading:
+          "No loading needed; tissue levels build steadily over 4–8 weeks.",
+        timingAndPairing:
+          "Take with your largest meal containing fat to maximize absorption and prevent fishy aftertaste.",
+        upperLimitAndCycling:
+          "Stay at or below 3000 mg/day combined EPA+DHA unless prescribed by a doctor.",
+        avoidOrCaution:
+          "Consult a doctor if taking blood thinners/anticoagulants or before surgery; choose IFOS/third-party tested brands to avoid heavy metals.",
+      };
+    case "caffeine": {
+      const lowMg = weightKg ? Math.round(weightKg * 2) : 150;
+      const highMg = weightKg ? Math.min(350, Math.round(weightKg * 4)) : 250;
+      const maxMg = weightKg ? Math.min(400, Math.round(weightKg * 5)) : 400;
+      return {
+        maintenance: `${lowMg}–${highMg} mg before training (~2–4 mg/kg for ${wLabel}).`,
+        rampOrLoading:
+          "Start at the lower end (100–150 mg) to assess tolerance; reserve higher doses for heavy compound/PR days.",
+        timingAndPairing:
+          "Take 20–40 minutes before lifting. Stop all caffeine 8–9 hours before bedtime so deep sleep & recovery aren't blunted.",
+        upperLimitAndCycling:
+          `Keep total daily caffeine (coffee + pre-workout + soda) under ${maxMg} mg/day. Take a 5–7 day low-caffeine deload every 6–8 weeks if tolerance builds.`,
+        avoidOrCaution:
+          age !== null && age < 18
+            ? `At age ${age} (<18), keep caffeine under 100 mg/day. Avoid high-stim pre-workouts if you have high blood pressure or anxiety.`
+            : "Avoid if you have uncontrolled hypertension, heart arrhythmias, or severe anxiety.",
+      };
+    }
+    case "magnesium":
+      return {
+        maintenance:
+          "200–400 mg elemental Magnesium daily (typically 200–300 mg for women, 300–400 mg for men).",
+        rampOrLoading:
+          "Start at 200 mg for the first week to ensure comfortable digestion, then increase to 300–400 mg if needed.",
+        timingAndPairing:
+          "Take Magnesium Glycinate or Bisglycinate 30–60 minutes before bed; avoid Magnesium Oxide (poor absorption & laxative effect).",
+        upperLimitAndCycling:
+          "Keep supplemental magnesium ≤350–400 mg/day unless guided by a doctor.",
+        avoidOrCaution:
+          "Avoid high-dose magnesium supplements if you have impaired kidney function.",
+      };
+    case "electrolytes":
+      return {
+        maintenance:
+          climate === "hot_humid"
+            ? "500–1000 mg Sodium + 200–400 mg Potassium per 60–90 min sweaty session in hot/humid weather."
+            : "300–600 mg Sodium + 150–300 mg Potassium around long (>60 min) or high-sweat workouts.",
+        rampOrLoading:
+          "No loading required; use only around workouts, heavy heat exposure, or low-carb/fasted mornings.",
+        timingAndPairing:
+          "Sip 15–30 minutes pre-workout or during training in 500–750 ml cold water.",
+        upperLimitAndCycling:
+          "Don't overdo supplemental sodium if you already eat a high-salt diet and aren't sweating heavily.",
+        avoidOrCaution:
+          "Consult a doctor if you have hypertension, kidney disease, or are on a sodium/potassium-restricted diet.",
+      };
+    case "citrulline":
+      return {
+        maintenance:
+          "6g pure L-Citrulline OR 8g Citrulline Malate (2:1) on training days.",
+        rampOrLoading:
+          "No loading needed; acute single-dose effect peaks 45–60 minutes after ingestion.",
+        timingAndPairing:
+          "Take 30–45 minutes pre-workout in water; pairs well with electrolytes or caffeine (or solo for stim-free evening sessions).",
+        upperLimitAndCycling:
+          "Generally well-tolerated up to 10g/day; no cycling required.",
+        avoidOrCaution:
+          "Avoid combining with prescription blood-pressure medications or PDE5 inhibitors without medical advice (can lower blood pressure).",
+      };
+    case "ashwagandha":
+      return {
+        maintenance:
+          "300–600 mg/day standardized root extract (e.g., KSM-66 or Sensoril).",
+        rampOrLoading:
+          "Start with 300 mg/day for 1 week before increasing to 600 mg/day if needed for stress/sleep.",
+        timingAndPairing:
+          "Take with dinner or 30–60 minutes before bed with food.",
+        upperLimitAndCycling:
+          "Cycle 8–12 weeks on, followed by 2–4 weeks off to reassess baseline sleep and mood.",
+        avoidOrCaution:
+          "Avoid during pregnancy, autoimmune conditions, or with thyroid medication unless cleared by a doctor.",
+      };
+    case "zinc":
+      return {
+        maintenance:
+          "15–30 mg elemental Zinc daily (Picolinate, Citrate, or Bisglycinate).",
+        rampOrLoading:
+          "Use only to fill dietary gaps or during heavy training/sweating phases.",
+        timingAndPairing:
+          "ALWAYS take with a full meal — taking zinc on an empty stomach commonly causes nausea.",
+        upperLimitAndCycling:
+          "Stay strictly below 40 mg/day total supplemental zinc; long-term high doses deplete copper.",
+        avoidOrCaution:
+          "Avoid taking at the exact same time as high-dose iron or calcium supplements (they compete for absorption).",
+      };
+    default:
+      return {
+        maintenance: `${entry.defaultDosage} (${entry.defaultTiming}).`,
+        rampOrLoading:
+          "Start at the minimum effective dose on the label for 1 week to assess tolerance.",
+        timingAndPairing:
+          `Best taken ${entry.defaultTiming.toLowerCase()} with water or a meal unless directed otherwise.`,
+        upperLimitAndCycling:
+          "Never exceed the Supplement Facts upper limit; look for third-party testing (USP, NSF, Informed-Choice).",
+        avoidOrCaution:
+          entry.tier === "D"
+            ? "Evidence does not support meaningful results for this category — consider skipping and focusing on diet, sleep, and proven S/A-tier basics."
+            : "Consult a healthcare professional if pregnant, under 18, or taking prescription medications.",
+      };
+  }
 }

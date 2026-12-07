@@ -4,6 +4,8 @@ import React from "react";
 import { createPortal } from "react-dom";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Pill,
   ShieldAlert,
   Sparkles,
@@ -43,6 +45,12 @@ export default function SupplementGuideModal({
   onClose,
 }: SupplementGuideModalProps) {
   const [showVideoModal, setShowVideoModal] = React.useState(false);
+  const [showDetailedDose, setShowDetailedDose] = React.useState(false);
+
+  React.useEffect(() => {
+    setShowDetailedDose(false);
+    setShowVideoModal(false);
+  }, [supplementName]);
 
   if (!supplementName || typeof document === "undefined") return null;
 
@@ -135,6 +143,48 @@ export default function SupplementGuideModal({
             <p className="mt-2 text-[11px] text-zinc-400">
               Tip: Add your Weight, Age &amp; Goal in Profile for exact weight-based dosing.
             </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowDetailedDose((v) => !v)}
+            className="mt-3 inline-flex w-full items-center justify-between rounded-xl border border-teal-400/25 bg-black/35 px-3 py-2 text-xs font-semibold text-teal-200 transition hover:bg-black/55"
+          >
+            <span>
+              {showDetailedDose
+                ? "Hide Detailed Dosage Protocol"
+                : "Want to know more? View Detailed Dosage"}
+            </span>
+            {showDetailedDose ? (
+              <ChevronUp className="h-4 w-4 text-teal-300" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-teal-300" />
+            )}
+          </button>
+
+          {showDetailedDose && (
+            <div className="mt-2.5 space-y-2 rounded-xl border border-white/[0.08] bg-black/45 p-3 text-[11px] leading-relaxed text-zinc-300">
+              <div>
+                <span className="font-bold text-white">Daily Maintenance: </span>
+                <span>{advice.detailedProtocol.maintenance}</span>
+              </div>
+              <div>
+                <span className="font-bold text-white">Loading / Ramp-Up: </span>
+                <span>{advice.detailedProtocol.rampOrLoading}</span>
+              </div>
+              <div>
+                <span className="font-bold text-white">Timing &amp; Pairing: </span>
+                <span>{advice.detailedProtocol.timingAndPairing}</span>
+              </div>
+              <div>
+                <span className="font-bold text-white">Upper Limit &amp; Cycling: </span>
+                <span>{advice.detailedProtocol.upperLimitAndCycling}</span>
+              </div>
+              <div className="text-amber-200/90">
+                <span className="font-bold text-amber-300">Safety &amp; Who Should Avoid: </span>
+                <span>{advice.detailedProtocol.avoidOrCaution}</span>
+              </div>
+            </div>
           )}
         </div>
 
