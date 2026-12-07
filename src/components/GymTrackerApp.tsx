@@ -1068,6 +1068,10 @@ export default function GymTrackerApp() {
             <SupplementTracker
               supplements={state.supplements ?? []}
               takenIds={currentDay.takenSupplements ?? []}
+              profile={state.profile}
+              goals={state.goals}
+              currentBodyWeight={currentDay.bodyWeight}
+              weightUnit={state.goals.weightUnit}
               onAddSupplement={handleAddSupplement}
               onDeleteSupplement={handleDeleteSupplement}
               onToggleTaken={handleToggleSupplementTaken}

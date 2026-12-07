@@ -3,10 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  Award,
   Camera,
   Check,
   CheckCircle2,
   FileText,
+  Info,
   Loader2,
   Pill,
   PlayCircle,
@@ -17,19 +19,35 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { SupplementItem, SupplementTiming } from "@/types/tracker";
+import type {
+  SupplementItem,
+  SupplementTiming,
+  UserGoals,
+  UserProfile,
+  WeightUnit,
+} from "@/types/tracker";
 import type { BarcodeProductNutrition } from "@/app/api/barcode-lookup/route";
 import {
   detectBarcodeFromFile,
   loadHtml5Qrcode,
   runOnDeviceSupplementOcr,
 } from "@/lib/label-ocr";
+import { toKg } from "@/lib/units";
+import {
+  SUPPLEMENT_TIER_LIST,
+  getPersonalizedSupplementAdvice,
+} from "@/lib/supplement-guides";
 import { generateId } from "@/lib/date";
 import FormGuideModal from "./FormGuideModal";
+import SupplementGuideModal from "./SupplementGuideModal";
 
 interface SupplementTrackerProps {
   supplements: SupplementItem[];
   takenIds: string[];
+  profile?: UserProfile;
+  goals?: UserGoals;
+  currentBodyWeight?: number | null;
+  weightUnit?: WeightUnit;
   onAddSupplement: (item: SupplementItem) => void;
   onDeleteSupplement: (id: string) => void;
   onToggleTaken: (id: string) => void;
@@ -110,6 +128,10 @@ const TIMING_COLORS: Record<SupplementTiming, string> = {
 export default function SupplementTracker({
   supplements,
   takenIds,
+  profile,
+  goals,
+  currentBodyWeight,
+  weightUnit = "kg",
   onAddSupplement,
   onDeleteSupplement,
   onToggleTaken,
@@ -119,6 +141,17 @@ export default function SupplementTracker({
   const [timing, setTiming] = useState<SupplementTiming>("Morning");
   const [notes, setNotes] = useState("");
   const [showGuide, setShowGuide] = useState(false);
+  const [guideSupplementName, setGuideSupplementName] = useState<string | null>(
+    null
+  );
+  const [tierFilter, setTierFilter] = useState<"All" | "S" | "A" | "B" | "Skip">(
+    "All"
+  );
+
+  const weightKg =
+    typeof currentBodyWeight === "number" && currentBodyWeight > 0
+      ? toKg(currentBodyWeight, weightUnit)
+      : null;
 
   // Supplement SEO auto-recommend state
   const [supSuggestions, setSupSuggestions] = useState<
@@ -496,14 +529,25 @@ export default function SupplementTracker({
                     </div>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onDeleteSupplement(item.id)}
-                    aria-label={`Remove ${item.name}`}
-                    className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-rose-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setGuideSupplementName(item.name)}
+                      aria-label={`Guide for ${item.name}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-teal-500/25 bg-teal-500/10 px-2 py-1 text-[11px] font-semibold text-teal-300 transition hover:bg-teal-500/20"
+                    >
+                      <Info className="h-3 w-3" />
+                      Guide
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSupplement(item.id)}
+                      aria-label={`Remove ${item.name}`}
+                      className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -858,6 +902,126 @@ export default function SupplementTracker({
           </div>
         </div>
       </div>
+      {/* Supplement Tier List (Good vs Skip, Personalized to Profile) */}
+      <div className="glass-card rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/25">
+              <Award className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Supplement Tier List (Good vs. Skip)
+              </h3>
+              <p className="text-[11px] text-zinc-400">
+                Tap any supplement for personalized dosage &amp; recommendation based on your weight, age, goal &amp; region
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {(
+              [
+                { id: "All", label: "All" },
+                { id: "S", label: "S-Tier" },
+                { id: "A", label: "A-Tier" },
+                { id: "B", label: "B-Tier" },
+                { id: "Skip", label: "C/D (Skip)" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setTierFilter(f.id)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  tierFilter === f.id
+                    ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40"
+                    : "bg-black/35 text-zinc-400 hover:text-white"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {SUPPLEMENT_TIER_LIST.filter((entry) => {
+            if (tierFilter === "All") return true;
+            if (tierFilter === "Skip") return entry.tier === "C" || entry.tier === "D";
+            return entry.tier === tierFilter;
+          }).map((entry) => {
+            const advice = getPersonalizedSupplementAdvice(
+              entry.name,
+              profile,
+              goals,
+              weightKg
+            );
+            const tierBadge =
+              entry.tier === "S"
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/35"
+                : entry.tier === "A"
+                ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/35"
+                : entry.tier === "B"
+                ? "bg-amber-500/20 text-amber-300 border-amber-500/35"
+                : entry.tier === "C"
+                ? "bg-zinc-500/20 text-zinc-300 border-zinc-500/35"
+                : "bg-rose-500/20 text-rose-300 border-rose-500/35";
+
+            const verdictColor =
+              advice.verdict === "Recommended"
+                ? "text-emerald-300"
+                : advice.verdict === "Conditional" || advice.verdict === "Optional"
+                ? "text-amber-300"
+                : "text-rose-300";
+
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setGuideSupplementName(entry.name)}
+                className="flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-black/35 p-3.5 text-left transition hover:border-teal-500/35 hover:bg-white/[0.04]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${tierBadge}`}
+                    >
+                      {entry.tier}-Tier
+                    </span>
+                    <span className={`text-[10px] font-bold ${verdictColor}`}>
+                      {advice.verdict}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs font-bold text-white">
+                    {entry.name}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-teal-300">
+                    {advice.personalizedDosage}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-[11px] text-zinc-400">
+                    {advice.personalizedReason}
+                  </p>
+                </div>
+                <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-300">
+                  <Info className="h-3 w-3 text-teal-400" />
+                  Tap for full guide &amp; video
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <SupplementGuideModal
+        supplementName={guideSupplementName}
+        profile={profile}
+        goals={goals}
+        currentBodyWeight={currentBodyWeight}
+        weightUnit={weightUnit}
+        onClose={() => setGuideSupplementName(null)}
+      />
+
       <FormGuideModal
         topic={showGuide ? "Gym Supplements & Timing Guide" : null}
         customSearchQuery="best gym supplements creatine whey protein timing science"
