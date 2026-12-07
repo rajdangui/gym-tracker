@@ -98,10 +98,6 @@ export default function WorkoutTracker({
   const [planExMuscle, setPlanExMuscle] = useState<MuscleGroup>("Chest");
   const [planExSets, setPlanExSets] = useState("3");
   const [planExReps, setPlanExReps] = useState("8-12");
-  const [planExWeight, setPlanExWeight] = useState("");
-  const [planExRest, setPlanExRest] = useState("90");
-  const [planExRpe, setPlanExRpe] = useState("");
-  const [planExNotes, setPlanExNotes] = useState("");
   const [savedSplitToast, setSavedSplitToast] = useState(false);
 
   const commitWeeklyPlan = (nextDays: WeeklyPlanDay[]) => {
@@ -802,7 +798,7 @@ export default function WorkoutTracker({
                                 </div>
                               </div>
 
-                              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                              <div className="grid grid-cols-2 gap-1.5">
                                 <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
                                   <span>Sets</span>
                                   <input
@@ -844,98 +840,6 @@ export default function WorkoutTracker({
                                     className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
                                   />
                                 </label>
-                                <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
-                                  <span>{weightUnit}</span>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min={0}
-                                    value={ex.targetWeight ?? ""}
-                                    placeholder="—"
-                                    onChange={(e) => {
-                                      const w = Number(e.target.value);
-                                      updatePlanDay(activePlanDay.day, (d) => ({
-                                        ...d,
-                                        exercises: d.exercises.map((item, i) =>
-                                          i === idx
-                                            ? {
-                                                ...item,
-                                                targetWeight:
-                                                  e.target.value && w > 0
-                                                    ? w
-                                                    : undefined,
-                                              }
-                                            : item
-                                        ),
-                                      }));
-                                    }}
-                                    className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
-                                  />
-                                </label>
-                                <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-400">
-                                  <span>Rest(s)</span>
-                                  <input
-                                    type="number"
-                                    step="15"
-                                    min={15}
-                                    max={300}
-                                    value={ex.restSeconds ?? ""}
-                                    placeholder="90"
-                                    onChange={(e) => {
-                                      const r = Number(e.target.value);
-                                      updatePlanDay(activePlanDay.day, (d) => ({
-                                        ...d,
-                                        exercises: d.exercises.map((item, i) =>
-                                          i === idx
-                                            ? {
-                                                ...item,
-                                                restSeconds:
-                                                  e.target.value && r > 0
-                                                    ? r
-                                                    : undefined,
-                                              }
-                                            : item
-                                        ),
-                                      }));
-                                    }}
-                                    className="w-full bg-transparent text-right text-xs font-semibold text-white outline-none"
-                                  />
-                                </label>
-                              </div>
-
-                              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                                <input
-                                  type="text"
-                                  value={ex.rpe ?? ""}
-                                  placeholder="RPE / RIR (e.g. RPE 8)"
-                                  onChange={(e) =>
-                                    updatePlanDay(activePlanDay.day, (d) => ({
-                                      ...d,
-                                      exercises: d.exercises.map((item, i) =>
-                                        i === idx
-                                          ? { ...item, rpe: e.target.value }
-                                          : item
-                                      ),
-                                    }))
-                                  }
-                                  className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 outline-none"
-                                />
-                                <input
-                                  type="text"
-                                  value={ex.notes ?? ""}
-                                  placeholder="Form cue / tempo (e.g. 3s negative, pause)"
-                                  onChange={(e) =>
-                                    updatePlanDay(activePlanDay.day, (d) => ({
-                                      ...d,
-                                      exercises: d.exercises.map((item, i) =>
-                                        i === idx
-                                          ? { ...item, notes: e.target.value }
-                                          : item
-                                      ),
-                                    }))
-                                  }
-                                  className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 outline-none sm:col-span-2"
-                                />
                               </div>
                             </div>
                           ))}
@@ -984,47 +888,11 @@ export default function WorkoutTracker({
                               aria-label="New exercise reps"
                               className="w-14 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
                             />
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min={0}
-                              value={planExWeight}
-                              onChange={(e) => setPlanExWeight(e.target.value)}
-                              placeholder={`Weight (${weightUnit})`}
-                              className="w-24 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
-                            />
-                            <input
-                              type="number"
-                              step="15"
-                              min={15}
-                              value={planExRest}
-                              onChange={(e) => setPlanExRest(e.target.value)}
-                              placeholder="Rest (s)"
-                              className="w-20 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
-                            />
-                            <input
-                              type="text"
-                              value={planExRpe}
-                              onChange={(e) => setPlanExRpe(e.target.value)}
-                              placeholder="RPE (e.g. RPE 8)"
-                              className="w-24 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
-                            />
-                            <input
-                              type="text"
-                              value={planExNotes}
-                              onChange={(e) => setPlanExNotes(e.target.value)}
-                              placeholder="Cue / tempo (optional)"
-                              className="min-w-[120px] flex-1 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none"
-                            />
                             <button
                               type="button"
                               onClick={() => {
                                 const nm = planExName.trim();
                                 if (!nm) return;
-                                const wNum = Number(planExWeight);
-                                const rNum = Number(planExRest);
                                 updatePlanDay(activePlanDay.day, (d) => ({
                                   ...d,
                                   isRest: false,
@@ -1038,21 +906,10 @@ export default function WorkoutTracker({
                                         Math.max(1, Number(planExSets) || 3)
                                       ),
                                       targetReps: planExReps.trim() || undefined,
-                                      targetWeight:
-                                        planExWeight && wNum > 0
-                                          ? wNum
-                                          : undefined,
-                                      restSeconds:
-                                        planExRest && rNum > 0 ? rNum : undefined,
-                                      rpe: planExRpe.trim() || undefined,
-                                      notes: planExNotes.trim() || undefined,
                                     },
                                   ],
                                 }));
                                 setPlanExName("");
-                                setPlanExWeight("");
-                                setPlanExRpe("");
-                                setPlanExNotes("");
                               }}
                               className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
                             >
@@ -1105,20 +962,6 @@ export default function WorkoutTracker({
                                   {ex.sets}
                                   {ex.targetReps ? ` × ${ex.targetReps}` : " sets"}
                                 </span>
-                                {ex.targetWeight ? (
-                                  <span>
-                                    · {ex.targetWeight} {weightUnit}
-                                  </span>
-                                ) : null}
-                                {ex.restSeconds ? (
-                                  <span>· {ex.restSeconds}s rest</span>
-                                ) : null}
-                                {ex.rpe ? <span>· {ex.rpe}</span> : null}
-                                {ex.notes ? (
-                                  <span className="text-zinc-300">
-                                    · {ex.notes}
-                                  </span>
-                                ) : null}
                               </div>
                             </div>
                             <button
