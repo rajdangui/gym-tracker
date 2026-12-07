@@ -1009,9 +1009,23 @@ export default function GymTrackerApp() {
               workout={currentDay.workout}
               weeklyPlan={state.weeklyPlan ?? []}
               selectedDate={selectedDate}
+              profile={state.profile}
+              goals={state.goals}
               weightUnit={state.goals.weightUnit}
               onChangeWeightUnit={handleChangeWeightUnit}
               onChangeWorkout={handleChangeWorkout}
+              onApplyWeeklyPlan={(days) => {
+                const trainingCount = days.filter((d) => !d.isRest).length;
+                setState((prev) => ({
+                  ...prev,
+                  weeklyPlan: days,
+                  goals: {
+                    ...prev.goals,
+                    weeklyWorkouts:
+                      trainingCount > 0 ? trainingCount : prev.goals.weeklyWorkouts,
+                  },
+                }));
+              }}
             />
           )}
 
@@ -1146,6 +1160,8 @@ export default function GymTrackerApp() {
         goals={state.goals}
         region={state.profile?.region ?? null}
         climate={state.profile?.climate ?? null}
+        fitnessGoal={state.profile?.fitnessGoal ?? null}
+        activityLevel={state.profile?.activityLevel ?? null}
         weeklyPlan={state.weeklyPlan ?? []}
         hasWaterPlan={Boolean(state.waterPlan?.slots?.length)}
         onExecuteActions={handleExecuteAgentActions}

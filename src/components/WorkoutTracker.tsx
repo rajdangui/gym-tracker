@@ -19,13 +19,20 @@ import {
 import type {
   ExerciseEntry,
   MuscleGroup,
+  UserGoals,
+  UserProfile,
   WeekdayKey,
   WeeklyPlanDay,
   WeightUnit,
   WorkoutLog,
   WorkoutTemplate,
 } from "@/types/tracker";
-import { MUSCLE_GROUPS, WORKOUT_TEMPLATES } from "@/lib/presets";
+import {
+  MUSCLE_GROUPS,
+  type SplitStyle,
+  WORKOUT_TEMPLATES,
+  recommendWeeklySplits,
+} from "@/lib/presets";
 import {
   type ExerciseSuggestion,
   searchLocalExercises,
@@ -39,9 +46,12 @@ interface WorkoutTrackerProps {
   workout: WorkoutLog | null;
   weeklyPlan?: WeeklyPlanDay[];
   selectedDate?: string;
+  profile?: UserProfile;
+  goals?: UserGoals;
   weightUnit: WeightUnit;
   onChangeWeightUnit: (unit: WeightUnit) => void;
   onChangeWorkout: (workout: WorkoutLog | null) => void;
+  onApplyWeeklyPlan?: (days: WeeklyPlanDay[]) => void;
 }
 
 const WEEKDAY_LABELS: Array<{ key: WeekdayKey; short: string }> = [
@@ -58,10 +68,19 @@ export default function WorkoutTracker({
   workout,
   weeklyPlan = [],
   selectedDate,
+  profile,
+  goals,
   weightUnit,
   onChangeWeightUnit,
   onChangeWorkout,
+  onApplyWeeklyPlan,
 }: WorkoutTrackerProps) {
+  const [splitFilter, setSplitFilter] = useState<"All" | SplitStyle>("All");
+  const recommendedSplits = recommendWeeklySplits(profile, goals);
+  const filteredSplits =
+    splitFilter === "All"
+      ? recommendedSplits
+      : recommendedSplits.filter((s) => s.style === splitFilter);
   // Rest timer state
   const [restPreset, setRestPreset] = useState(90);
   const [restSeconds, setRestSeconds] = useState(90);
@@ -549,7 +568,91 @@ export default function WorkoutTracker({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* Personalized Weekly Split Recommendations */}
+          {onApplyWeeklyPlan && (
+            <div className="glass-card space-y-3.5 rounded-3xl p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400">
+                    <Sparkles className="h-3.5 w-3.5" />
+                  </span>
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-violet-300">
+                      Recommended Weekly Splits
+                    </h3>
+                    <p className="text-[11px] text-zinc-400">
+                      {profile?.fitnessGoal || goals?.weeklyWorkouts
+                        ? "Ranked for your fitness goal, activity level & schedule"
+                        : "Pick any weekly program (set your Profile goal for personalized ranking)"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      "All",
+                      "Balanced",
+                      "Hypertrophy",
+                      "Strength",
+                      "Fat Loss / HIIT",
+                    ] as const
+                  ).map((style) => (
+                    <button
+                      key={style}
+                      type="button"
+                      onClick={() => setSplitFilter(style)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        splitFilter === style
+                          ? "bg-violet-500/25 text-violet-200 ring-1 ring-violet-400/40"
+                          : "bg-black/35 text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {style}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredSplits.map((prog, idx) => (
+                  <div
+                    key={prog.id}
+                    className="flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-black/35 p-3.5 transition hover:border-violet-500/30"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-violet-300">
+                          {idx === 0 && prog.score > 0 ? "Best Match" : prog.style}
+                        </span>
+                        <span className="text-[10px] font-semibold text-zinc-400 tabular-nums">
+                          {prog.daysPerWeek} days/wk
+                        </span>
+                      </div>
+                      <h4 className="mt-2 text-sm font-bold text-white">
+                        {prog.name}
+                      </h4>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {prog.tagline}
+                      </p>
+                      <p className="mt-1.5 text-[10px] font-medium text-emerald-300">
+                        {prog.matchReason}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onApplyWeeklyPlan(prog.days)}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/15 py-2 text-xs font-bold text-violet-200 transition hover:bg-violet-500 hover:text-zinc-950"
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      Use This Weekly Split
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {WORKOUT_TEMPLATES.map((tpl) => (
               <div
                 key={tpl.id}

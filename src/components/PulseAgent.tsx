@@ -10,7 +10,9 @@ import {
   X,
 } from "lucide-react";
 import type {
+  ActivityLevel,
   ClimateType,
+  FitnessGoalType,
   NavTab,
   UserGoals,
   UserRegion,
@@ -40,6 +42,8 @@ interface PulseAgentProps {
   goals: UserGoals;
   region?: UserRegion | null;
   climate?: ClimateType | null;
+  fitnessGoal?: FitnessGoalType | null;
+  activityLevel?: ActivityLevel | null;
   weeklyPlan?: WeeklyPlanDay[];
   hasWaterPlan: boolean;
   onExecuteActions: (actions: AgentAction[]) => void;
@@ -130,6 +134,8 @@ export default function PulseAgent({
   goals,
   region,
   climate,
+  fitnessGoal,
+  activityLevel,
   weeklyPlan = [],
   hasWaterPlan,
   onExecuteActions,
@@ -205,6 +211,11 @@ export default function PulseAgent({
             goals,
             region: region ?? null,
             climate: climate ?? null,
+            profileSummary: {
+              fitnessGoal: fitnessGoal ?? null,
+              activityLevel: activityLevel ?? null,
+              weeklyWorkouts: goals.weeklyWorkouts ?? null,
+            },
             weeklyPlanSummary: weeklyPlan.map((d) => ({
               day: d.day,
               title: d.title,

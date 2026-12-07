@@ -283,39 +283,36 @@ export function runLocalAgentFallback(
     };
   }
 
-  // 7. Start single-day workout
-  if (/\b(workout|train|session|gym|push|pull|legs|full\s*body)\b/.test(lower)) {
-    if (/\bpush\b/.test(lower)) {
-      actions.push({ type: "start_workout", templateId: "push" });
-      actions.push({ type: "navigate", tab: "workout" });
-      return {
-        reply: "Let's hit Push Day! Confirm below to load your Push workout and open the tracker.",
-        actions,
-      };
-    }
-    if (/\bpull\b/.test(lower)) {
-      actions.push({ type: "start_workout", templateId: "pull" });
-      actions.push({ type: "navigate", tab: "workout" });
-      return {
-        reply: "Pull Day coming up! Confirm below to load your Pull workout.",
-        actions,
-      };
-    }
-    if (/\blegs?\b/.test(lower)) {
-      actions.push({ type: "start_workout", templateId: "legs" });
-      actions.push({ type: "navigate", tab: "workout" });
-      return {
-        reply: "Leg Day! Confirm below to load your Leg workout.",
-        actions,
-      };
-    }
-    if (/\bfull\s*body\b/.test(lower)) {
-      actions.push({ type: "start_workout", templateId: "fullbody" });
-      actions.push({ type: "navigate", tab: "workout" });
-      return {
-        reply: "Full Body Express ready! Confirm below to start.",
-        actions,
-      };
+  // 7. Start single-day workout (generic across all splits)
+  if (
+    /\b(workout|train|session|gym|split|push|pull|legs|full\s*body|upper|lower|chest|back|shoulder|arm|bicep|tricep|hiit|strength|5x5|arnold)\b/.test(
+      lower
+    )
+  ) {
+    const templateRules: Array<{ re: RegExp; id: string; label: string }> = [
+      { re: /\bchest\s*(?:&|and)?\s*back\b|\barnold\b/, id: "chest_back", label: "Chest & Back (Arnold)" },
+      { re: /\bchest\s*(?:&|and)?\s*tri/, id: "chest_triceps", label: "Chest & Triceps" },
+      { re: /\bback\s*(?:&|and)?\s*bi/, id: "back_biceps", label: "Back & Biceps" },
+      { re: /\bshoulder.*\barm|\barm.*\bshoulder/, id: "shoulders_arms", label: "Shoulders & Arms" },
+      { re: /\bupper\b/, id: "upper", label: "Upper Body" },
+      { re: /\blower\b/, id: "lower", label: "Lower Body" },
+      { re: /\b5x5\b|\bstrength\b|\bpowerlift/, id: "strength_5x5", label: "Strength 5×5" },
+      { re: /\bhiit\b|\bconditioning\b|\bfat\s*loss\b/, id: "hiit_fatloss", label: "HIIT & Conditioning" },
+      { re: /\bfull\s*body\b/, id: "fullbody", label: "Full Body Express" },
+      { re: /\bpush\b/, id: "push", label: "Push Day" },
+      { re: /\bpull\b/, id: "pull", label: "Pull Day" },
+      { re: /\blegs?\b/, id: "legs", label: "Leg Day" },
+    ];
+
+    for (const rule of templateRules) {
+      if (rule.re.test(lower)) {
+        actions.push({ type: "start_workout", templateId: rule.id });
+        actions.push({ type: "navigate", tab: "workout" });
+        return {
+          reply: `Got it — ${rule.label} is ready! Confirm below to load it into your Workout tab.`,
+          actions,
+        };
+      }
     }
   }
 

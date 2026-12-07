@@ -190,9 +190,22 @@ export function sanitizeToolCall(
       return { type: "set_units", weightUnit, lengthUnit };
     }
     case "start_workout": {
+      const VALID_TEMPLATES = [
+        "push",
+        "pull",
+        "legs",
+        "fullbody",
+        "upper",
+        "lower",
+        "chest_triceps",
+        "back_biceps",
+        "shoulders_arms",
+        "chest_back",
+        "strength_5x5",
+        "hiit_fatloss",
+      ];
       const templateId =
-        typeof a.templateId === "string" &&
-        ["push", "pull", "legs", "fullbody"].includes(a.templateId)
+        typeof a.templateId === "string" && VALID_TEMPLATES.includes(a.templateId)
           ? a.templateId
           : undefined;
       const exercises = Array.isArray(a.exercises)
@@ -345,7 +358,7 @@ export function describeAction(a: AgentAction): string {
     }
     case "start_workout":
       return a.templateId
-        ? `Start a ${a.templateId === "fullbody" ? "full body" : a.templateId} workout`
+        ? `Start ${a.templateId.replace(/_/g, " ")} workout`
         : `Start workout${a.title ? `: ${a.title}` : ""}${
             a.exercises?.length ? ` (${a.exercises.length} exercises)` : ""
           }`;
@@ -456,11 +469,27 @@ export const AGENT_TOOLS = [
     function: {
       name: "start_workout",
       description:
-        "Start today's workout from a template (push, pull, legs, fullbody) or with custom exercises.",
+        "Start today's workout from any split template OR with custom exercises and title (supports Upper/Lower, Bro Split, Arnold, PPL, Strength 5x5, HIIT, Full Body, or any custom split).",
       parameters: {
         type: "object",
         properties: {
-          templateId: { type: "string", enum: ["push", "pull", "legs", "fullbody"] },
+          templateId: {
+            type: "string",
+            enum: [
+              "push",
+              "pull",
+              "legs",
+              "fullbody",
+              "upper",
+              "lower",
+              "chest_triceps",
+              "back_biceps",
+              "shoulders_arms",
+              "chest_back",
+              "strength_5x5",
+              "hiit_fatloss",
+            ],
+          },
           title: { type: "string" },
           exercises: {
             type: "array",
