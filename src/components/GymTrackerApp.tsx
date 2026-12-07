@@ -36,6 +36,7 @@ import type { AgentAction } from "@/lib/agent-types";
 import { WORKOUT_TEMPLATES } from "@/lib/presets";
 import { buildWaterPlan, formatSlotTime, slotMinutes } from "@/lib/water-plan";
 import { DateJumpModal } from "./DateJumpModal";
+import PullToRefresh from "./PullToRefresh";
 import PulseAgent from "./PulseAgent";
 import UserAvatar from "./UserAvatar";
 import {
@@ -669,6 +670,21 @@ export default function GymTrackerApp() {
     };
   }, [mounted]);
 
+  const handlePullToRefresh = useCallback(async () => {
+    try {
+      if (session) {
+        await handleManualSync();
+      }
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update();
+      }
+    } catch {
+      // Proceed to reload cleanly
+    }
+    window.location.reload();
+  }, [session, handleManualSync]);
+
   if (!mounted) {
     return (
       <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#060609]">
@@ -684,6 +700,7 @@ export default function GymTrackerApp() {
 
   return (
     <div className="min-h-screen text-zinc-100">
+      <PullToRefresh onRefresh={handlePullToRefresh} />
       {showSplash && (
         <div
           aria-hidden="true"
