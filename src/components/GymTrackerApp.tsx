@@ -1205,12 +1205,34 @@ export default function GymTrackerApp() {
             <WorkoutTracker
               workout={currentDay.workout}
               weeklyPlan={state.weeklyPlan ?? []}
+              customSplits={state.customSplits ?? []}
               selectedDate={selectedDate}
               profile={state.profile}
               goals={state.goals}
               weightUnit={state.goals.weightUnit}
               onChangeWeightUnit={handleChangeWeightUnit}
               onChangeWorkout={handleChangeWorkout}
+              onSaveCustomSplit={(tpl) => {
+                setState((prev) => {
+                  const existing = prev.customSplits ?? [];
+                  const idx = existing.findIndex(
+                    (s) => s.name.toLowerCase() === tpl.name.toLowerCase()
+                  );
+                  const nextSplits =
+                    idx >= 0
+                      ? existing.map((s, i) => (i === idx ? tpl : s))
+                      : [tpl, ...existing];
+                  return { ...prev, customSplits: nextSplits };
+                });
+              }}
+              onDeleteCustomSplit={(id) => {
+                setState((prev) => ({
+                  ...prev,
+                  customSplits: (prev.customSplits ?? []).filter(
+                    (s) => s.id !== id
+                  ),
+                }));
+              }}
               onApplyWeeklyPlan={(days) => {
                 const trainingCount = days.filter((d) => !d.isRest).length;
                 setState((prev) => ({

@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
+  BookmarkPlus,
   CalendarDays,
   Check,
   Dumbbell,
   Loader2,
   Pause,
+  Pencil,
   Play,
   PlayCircle,
   Plus,
@@ -46,6 +48,7 @@ import FormGuideModal from "./FormGuideModal";
 interface WorkoutTrackerProps {
   workout: WorkoutLog | null;
   weeklyPlan?: WeeklyPlanDay[];
+  customSplits?: WorkoutTemplate[];
   selectedDate?: string;
   profile?: UserProfile;
   goals?: UserGoals;
@@ -53,6 +56,8 @@ interface WorkoutTrackerProps {
   onChangeWeightUnit: (unit: WeightUnit) => void;
   onChangeWorkout: (workout: WorkoutLog | null) => void;
   onApplyWeeklyPlan?: (days: WeeklyPlanDay[]) => void;
+  onSaveCustomSplit?: (tpl: WorkoutTemplate) => void;
+  onDeleteCustomSplit?: (id: string) => void;
 }
 
 const WEEKDAY_LABELS: Array<{ key: WeekdayKey; short: string }> = [
@@ -68,6 +73,7 @@ const WEEKDAY_LABELS: Array<{ key: WeekdayKey; short: string }> = [
 export default function WorkoutTracker({
   workout,
   weeklyPlan = [],
+  customSplits = [],
   selectedDate,
   profile,
   goals,
@@ -75,8 +81,16 @@ export default function WorkoutTracker({
   onChangeWeightUnit,
   onChangeWorkout,
   onApplyWeeklyPlan,
+  onSaveCustomSplit,
+  onDeleteCustomSplit,
 }: WorkoutTrackerProps) {
   const [splitFilter, setSplitFilter] = useState<"All" | SplitStyle>("All");
+  const [editingWeeklyPlan, setEditingWeeklyPlan] = useState(false);
+  const [planExName, setPlanExName] = useState("");
+  const [planExMuscle, setPlanExMuscle] = useState<MuscleGroup>("Chest");
+  const [planExSets, setPlanExSets] = useState("3");
+  const [planExReps, setPlanExReps] = useState("8-12");
+  const [savedSplitToast, setSavedSplitToast] = useState(false);
   const recommendedSplits = recommendWeeklySplits(profile, goals);
   const filteredSplits =
     splitFilter === "All"
@@ -460,10 +474,20 @@ export default function WorkoutTracker({
         </div>
       </div>
 
-      {/* Saved Weekly Split Schedule (from Pulse AI) */}
+      {/* Saved Weekly Split Schedule (Account-Synced & Editable) */}
       {weeklyPlan.length > 0 && (() => {
         const activePlanDay =
           weeklyPlan.find((d) => d.day === selectedPlanDay) ?? weeklyPlan[0];
+
+        const updatePlanDay = (
+          dayKey: WeekdayKey,
+          updater: (d: WeeklyPlanDay) => WeeklyPlanDay
+        ) => {
+          if (!onApplyWeeklyPlan) return;
+          const next = weeklyPlan.map((d) => (d.day === dayKey ? updater(d) : d));
+          onApplyWeeklyPlan(next);
+        };
+
         return (
           <div className="glass-card rounded-3xl p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -475,18 +499,37 @@ export default function WorkoutTracker({
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
                     Your Weekly Split
                   </h3>
+                  <p className="text-[10px] text-zinc-500">
+                    Saved to your account · tap Edit Split to customize any day
+                  </p>
                 </div>
               </div>
-              {activePlanDay && !activePlanDay.isRest && (
-                <button
-                  type="button"
-                  onClick={() => loadWeeklyPlanDay(activePlanDay)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
-                >
-                  <Play className="h-3 w-3" />
-                  Load {activePlanDay.day.toUpperCase()} Workout
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onApplyWeeklyPlan && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingWeeklyPlan((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      editingWeeklyPlan
+                        ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
+                        : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <Pencil className="h-3 w-3" />
+                    {editingWeeklyPlan ? "Done Editing" : "Edit Split"}
+                  </button>
+                )}
+                {activePlanDay && !activePlanDay.isRest && (
+                  <button
+                    type="button"
+                    onClick={() => loadWeeklyPlanDay(activePlanDay)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
+                  >
+                    <Play className="h-3 w-3" />
+                    Load {activePlanDay.day.toUpperCase()}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="mt-3 grid grid-cols-7 gap-1">
@@ -518,33 +561,220 @@ export default function WorkoutTracker({
 
             {activePlanDay && (
               <div className="mt-3 rounded-2xl border border-white/[0.06] bg-black/35 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-white">
-                    {activePlanDay.title}
-                  </p>
-                  <span className="text-[11px] text-zinc-400">
-                    {activePlanDay.isRest
-                      ? "Rest & Recovery"
-                      : `${activePlanDay.exercises.length} exercises`}
-                  </span>
-                </div>
-                {activePlanDay.notes && (
-                  <p className="mt-1 text-[11px] text-zinc-400">
-                    {activePlanDay.notes}
-                  </p>
-                )}
-                {!activePlanDay.isRest && activePlanDay.exercises.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {activePlanDay.exercises.map((ex, i) => (
-                      <span
-                        key={`${ex.name}-${i}`}
-                        className="rounded-lg border border-white/[0.07] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-200"
+                {editingWeeklyPlan && onApplyWeeklyPlan ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={activePlanDay.title}
+                        onChange={(e) =>
+                          updatePlanDay(activePlanDay.day, (d) => ({
+                            ...d,
+                            title: e.target.value,
+                          }))
+                        }
+                        placeholder="Day title (e.g. Upper Body, Chest & Tri)"
+                        className="min-w-0 flex-1 rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePlanDay(activePlanDay.day, (d) => ({
+                            ...d,
+                            isRest: !d.isRest,
+                            title: !d.isRest
+                              ? "Rest & Recovery"
+                              : d.title === "Rest & Recovery"
+                              ? "Workout"
+                              : d.title,
+                          }))
+                        }
+                        className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
+                          activePlanDay.isRest
+                            ? "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                            : "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                        }`}
                       >
-                        {ex.name} · {ex.sets}
-                        {ex.targetReps ? `×${ex.targetReps}` : " sets"}
-                      </span>
-                    ))}
+                        {activePlanDay.isRest ? "Rest Day" : "Training Day"}
+                      </button>
+                    </div>
+
+                    {!activePlanDay.isRest && (
+                      <>
+                        <div className="space-y-1.5">
+                          {activePlanDay.exercises.map((ex, idx) => (
+                            <div
+                              key={`${ex.name}-${idx}`}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/40 px-2.5 py-1.5 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="font-semibold text-zinc-100">
+                                  {ex.name}
+                                </span>
+                                <span className="ml-1.5 text-[10px] text-emerald-300">
+                                  ({ex.muscleGroup})
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={10}
+                                  value={ex.sets}
+                                  onChange={(e) => {
+                                    const sets = Math.min(
+                                      10,
+                                      Math.max(1, Number(e.target.value) || 1)
+                                    );
+                                    updatePlanDay(activePlanDay.day, (d) => ({
+                                      ...d,
+                                      exercises: d.exercises.map((item, i) =>
+                                        i === idx ? { ...item, sets } : item
+                                      ),
+                                    }));
+                                  }}
+                                  aria-label="Sets"
+                                  className="w-12 rounded-lg border border-white/10 bg-zinc-950 px-1.5 py-1 text-center text-[11px] text-white outline-none"
+                                />
+                                <span className="text-[10px] text-zinc-500">×</span>
+                                <input
+                                  type="text"
+                                  value={ex.targetReps ?? ""}
+                                  placeholder="8-12"
+                                  onChange={(e) =>
+                                    updatePlanDay(activePlanDay.day, (d) => ({
+                                      ...d,
+                                      exercises: d.exercises.map((item, i) =>
+                                        i === idx
+                                          ? { ...item, targetReps: e.target.value }
+                                          : item
+                                      ),
+                                    }))
+                                  }
+                                  aria-label="Target reps"
+                                  className="w-14 rounded-lg border border-white/10 bg-zinc-950 px-1.5 py-1 text-center text-[11px] text-white outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updatePlanDay(activePlanDay.day, (d) => ({
+                                      ...d,
+                                      exercises: d.exercises.filter(
+                                        (_, i) => i !== idx
+                                      ),
+                                    }))
+                                  }
+                                  aria-label={`Remove ${ex.name}`}
+                                  className="rounded-lg p-1 text-zinc-500 hover:text-rose-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <input
+                            type="text"
+                            value={planExName}
+                            onChange={(e) => setPlanExName(e.target.value)}
+                            placeholder="Add exercise to this day..."
+                            className="min-w-[140px] flex-1 rounded-xl border border-white/10 bg-zinc-950 px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+                          />
+                          <select
+                            value={planExMuscle}
+                            onChange={(e) =>
+                              setPlanExMuscle(e.target.value as MuscleGroup)
+                            }
+                            className="rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-xs text-white outline-none"
+                          >
+                            {MUSCLE_GROUPS.map((m) => (
+                              <option key={m} value={m}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={planExSets}
+                            onChange={(e) => setPlanExSets(e.target.value)}
+                            aria-label="New exercise sets"
+                            className="w-12 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={planExReps}
+                            onChange={(e) => setPlanExReps(e.target.value)}
+                            placeholder="8-12"
+                            aria-label="New exercise reps"
+                            className="w-14 rounded-xl border border-white/10 bg-zinc-950 px-2 py-1.5 text-center text-xs text-white outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nm = planExName.trim();
+                              if (!nm) return;
+                              updatePlanDay(activePlanDay.day, (d) => ({
+                                ...d,
+                                isRest: false,
+                                exercises: [
+                                  ...d.exercises,
+                                  {
+                                    name: nm,
+                                    muscleGroup: planExMuscle,
+                                    sets: Math.min(
+                                      10,
+                                      Math.max(1, Number(planExSets) || 3)
+                                    ),
+                                    targetReps: planExReps.trim() || undefined,
+                                  },
+                                ],
+                              }));
+                              setPlanExName("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Add
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-white">
+                        {activePlanDay.title}
+                      </p>
+                      <span className="text-[11px] text-zinc-400">
+                        {activePlanDay.isRest
+                          ? "Rest & Recovery"
+                          : `${activePlanDay.exercises.length} exercises`}
+                      </span>
+                    </div>
+                    {activePlanDay.notes && (
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        {activePlanDay.notes}
+                      </p>
+                    )}
+                    {!activePlanDay.isRest && activePlanDay.exercises.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {activePlanDay.exercises.map((ex, i) => (
+                          <span
+                            key={`${ex.name}-${i}`}
+                            className="rounded-lg border border-white/[0.07] bg-white/[0.04] px-2 py-1 text-[11px] text-zinc-200"
+                          >
+                            {ex.name} · {ex.sets}
+                            {ex.targetReps ? `×${ex.targetReps}` : " sets"}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -561,19 +791,97 @@ export default function WorkoutTracker({
                 No Workout Logged Yet
               </h2>
               <p className="text-xs text-zinc-400">
-                Start a blank session or load an exercise structure below—weights
-                and reps stay blank until you enter them.
+                Start a blank session, create your own weekly split, or load a template below.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={startBlankWorkout}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-105 active:scale-95"
-            >
-              <Plus className="h-4 w-4" />
-              Start Blank Workout
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {weeklyPlan.length === 0 && onApplyWeeklyPlan && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyWeeklyPlan(
+                      WEEKDAY_LABELS.map((w, i) => ({
+                        day: w.key,
+                        title: i < 5 ? `Day ${i + 1}` : "Rest & Recovery",
+                        isRest: i >= 5,
+                        exercises: [],
+                      }))
+                    );
+                    setEditingWeeklyPlan(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/15 px-3.5 py-2.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
+                >
+                  <CalendarDays className="h-4 w-4" />
+                  Create Custom Weekly Split
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={startBlankWorkout}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-105 active:scale-95"
+              >
+                <Plus className="h-4 w-4" />
+                Start Blank Workout
+              </button>
+            </div>
           </div>
+
+          {/* Account-Saved Custom Splits */}
+          {customSplits.length > 0 && (
+            <div className="glass-card space-y-3 rounded-3xl p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookmarkPlus className="h-4 w-4 text-sky-400" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300">
+                    Your Saved Custom Splits
+                  </h3>
+                </div>
+                <span className="text-[11px] text-zinc-400">
+                  Saved to your account
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {customSplits.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="flex flex-col justify-between rounded-2xl border border-sky-500/25 bg-black/35 p-3.5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                          Custom Split
+                        </span>
+                        {onDeleteCustomSplit && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCustomSplit(tpl.id)}
+                            aria-label={`Delete ${tpl.name}`}
+                            className="rounded-lg p-1 text-zinc-500 hover:text-rose-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <h4 className="mt-2 text-sm font-bold text-white">
+                        {tpl.name}
+                      </h4>
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        {tpl.exercises.map((e) => e.name).join(" · ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startFromTemplate(tpl)}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500 hover:text-zinc-950"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Load Split
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Personalized Weekly Split Recommendations */}
           {onApplyWeeklyPlan && (
@@ -762,10 +1070,34 @@ export default function WorkoutTracker({
               </div>
 
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-                <div className="flex items-center justify-between sm:justify-end">
-                  <span className="text-[11px] font-medium text-zinc-400 sm:hidden">
-                    Weight Unit
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+                  {onSaveCustomSplit && workout.exercises.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSaveCustomSplit({
+                          id: `custom-${generateId()}`,
+                          name: workout.title.trim() || "My Custom Split",
+                          focus: `${workout.exercises.length} exercises`,
+                          estimatedMinutes: workout.durationMinutes || 45,
+                          exercises: workout.exercises.map((ex) => ({
+                            name: ex.name,
+                            muscleGroup: ex.muscleGroup,
+                            defaultSets: ex.sets.map(() => ({
+                              weight: 0,
+                              reps: 0,
+                            })),
+                          })),
+                        });
+                        setSavedSplitToast(true);
+                        window.setTimeout(() => setSavedSplitToast(false), 2400);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25"
+                    >
+                      <BookmarkPlus className="h-3.5 w-3.5" />
+                      {savedSplitToast ? "Saved to Account!" : "Save as Custom Split"}
+                    </button>
+                  )}
                   <WeightUnitToggle
                     unit={weightUnit}
                     onChange={onChangeWeightUnit}
