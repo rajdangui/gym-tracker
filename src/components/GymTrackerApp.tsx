@@ -1251,9 +1251,32 @@ export default function GymTrackerApp() {
           {activeTab === "calories" && (
             <CalorieTracker
               foodEntries={currentDay.foodEntries}
+              yesterdayEntries={
+                state.days[shiftDateKey(selectedDate, -1)]?.foodEntries ?? []
+              }
+              savedMeals={state.savedMeals ?? []}
               goals={state.goals}
               onAddFood={handleAddFood}
               onDeleteFood={handleDeleteFood}
+              onSaveFavoriteMeal={(preset) => {
+                setState((prev) => {
+                  const existing = prev.savedMeals ?? [];
+                  if (
+                    existing.some(
+                      (m) => m.name.toLowerCase() === preset.name.toLowerCase()
+                    )
+                  ) {
+                    return prev;
+                  }
+                  return { ...prev, savedMeals: [preset, ...existing] };
+                });
+              }}
+              onDeleteFavoriteMeal={(id) => {
+                setState((prev) => ({
+                  ...prev,
+                  savedMeals: (prev.savedMeals ?? []).filter((m) => m.id !== id),
+                }));
+              }}
               onNavigateToGoals={() => setActiveTab("progress")}
             />
           )}

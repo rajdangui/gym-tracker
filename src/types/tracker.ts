@@ -186,6 +186,7 @@ export interface TrackerState {
   supplements?: SupplementItem[];
   weeklyPlan?: WeeklyPlanDay[];
   customSplits?: WorkoutTemplate[];
+  savedMeals?: FoodPreset[];
   reminderPrefs?: ReminderPreferences;
 }
 

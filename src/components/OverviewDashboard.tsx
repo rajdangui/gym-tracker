@@ -24,7 +24,12 @@ import {
   getDayTotals,
   hasAnyTrackerData,
 } from "@/lib/storage";
-import { formatShortDate, formatShortWeekday, getLastNDays } from "@/lib/date";
+import {
+  formatShortDate,
+  formatShortWeekday,
+  getLastNDays,
+  shiftDateKey,
+} from "@/lib/date";
 
 interface OverviewDashboardProps {
   state: TrackerState;
@@ -158,6 +163,58 @@ export default function OverviewDashboard({
   const weeklyWorkoutsDone = last7Data.filter((d) => d.hasWorkout).length;
   const prs = computePersonalRecords(state.days);
   const weekly = computeWeeklyMetrics(state.days, selectedDate);
+
+  // Previous 7-day window for Weekly Check-In comparison
+  const prev7Keys = getLastNDays(shiftDateKey(selectedDate, -7), 7);
+  const summarizeWindow = (keys: string[]) => {
+    let workouts = 0;
+    let volume = 0;
+    let calSum = 0;
+    let calDays = 0;
+    let protSum = 0;
+    let stepsSum = 0;
+    let stepsDays = 0;
+    let sleepSum = 0;
+    let sleepDays = 0;
+    let latestWeight: number | null = null;
+
+    for (const k of keys) {
+      const d = state.days[k];
+      if (!d) continue;
+      const t = getDayTotals(d);
+      if (t.hasWorkout) workouts += 1;
+      volume += t.totalVolume;
+      if (t.calories > 0) {
+        calSum += t.calories;
+        protSum += t.protein;
+        calDays += 1;
+      }
+      if (typeof d.steps === "number" && d.steps > 0) {
+        stepsSum += d.steps;
+        stepsDays += 1;
+      }
+      if (typeof d.sleepHours === "number" && d.sleepHours > 0) {
+        sleepSum += d.sleepHours;
+        sleepDays += 1;
+      }
+      if (typeof d.bodyWeight === "number" && d.bodyWeight > 0) {
+        latestWeight = d.bodyWeight;
+      }
+    }
+
+    return {
+      workouts,
+      volume: Math.round(volume),
+      avgCalories: calDays > 0 ? Math.round(calSum / calDays) : null,
+      avgProtein: calDays > 0 ? Math.round(protSum / calDays) : null,
+      avgSteps: stepsDays > 0 ? Math.round(stepsSum / stepsDays) : null,
+      avgSleep: sleepDays > 0 ? Math.round((sleepSum / sleepDays) * 10) / 10 : null,
+      latestWeight,
+    };
+  };
+
+  const thisWeekStats = summarizeWindow(last7Keys);
+  const prevWeekStats = summarizeWindow(prev7Keys);
 
   const hasChartData = last7Data.some((d) =>
     chartMetric === "calories"
@@ -828,6 +885,114 @@ export default function OverviewDashboard({
             <span>Body weight &amp; goal settings</span>
             <ArrowRight className="h-3.5 w-3.5 text-violet-400 transition-transform group-hover:translate-x-0.5" />
           </button>
+        </div>
+      </div>
+
+      {/* Weekly Check-In & Comparison (This Week vs Last Week) */}
+      <div className="glass-card rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3.5">
+          <div>
+            <h3 className="text-sm font-bold text-white">
+              Weekly Check-In (This Week vs. Last Week)
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Comparing 7 days ending {formatShortDate(selectedDate)} against the prior 7 days
+            </p>
+          </div>
+          {thisWeekStats.latestWeight !== null &&
+            prevWeekStats.latestWeight !== null && (
+              <span className="tabular-nums rounded-full border border-violet-500/30 bg-violet-500/15 px-3 py-1 text-xs font-bold text-violet-200">
+                Weight Δ:{" "}
+                {thisWeekStats.latestWeight - prevWeekStats.latestWeight >= 0
+                  ? "+"
+                  : ""}
+                {Math.round(
+                  (thisWeekStats.latestWeight - prevWeekStats.latestWeight) * 10
+                ) / 10}{" "}
+                {goals.weightUnit}
+              </span>
+            )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            {
+              label: "Workouts",
+              curr: `${thisWeekStats.workouts}`,
+              prev: `${prevWeekStats.workouts}`,
+              delta: thisWeekStats.workouts - prevWeekStats.workouts,
+              unit: "",
+            },
+            {
+              label: "Total Volume",
+              curr: thisWeekStats.volume > 0 ? thisWeekStats.volume.toLocaleString() : "—",
+              prev: prevWeekStats.volume > 0 ? prevWeekStats.volume.toLocaleString() : "—",
+              delta: thisWeekStats.volume - prevWeekStats.volume,
+              unit: ` ${goals.weightUnit}`,
+            },
+            {
+              label: "Avg Calories",
+              curr: thisWeekStats.avgCalories !== null ? `${thisWeekStats.avgCalories}` : "—",
+              prev: prevWeekStats.avgCalories !== null ? `${prevWeekStats.avgCalories}` : "—",
+              delta:
+                thisWeekStats.avgCalories !== null && prevWeekStats.avgCalories !== null
+                  ? thisWeekStats.avgCalories - prevWeekStats.avgCalories
+                  : null,
+              unit: " kcal",
+            },
+            {
+              label: "Avg Protein",
+              curr: thisWeekStats.avgProtein !== null ? `${thisWeekStats.avgProtein}g` : "—",
+              prev: prevWeekStats.avgProtein !== null ? `${prevWeekStats.avgProtein}g` : "—",
+              delta:
+                thisWeekStats.avgProtein !== null && prevWeekStats.avgProtein !== null
+                  ? thisWeekStats.avgProtein - prevWeekStats.avgProtein
+                  : null,
+              unit: "g",
+            },
+            {
+              label: "Avg Steps / Sleep",
+              curr:
+                thisWeekStats.avgSteps !== null || thisWeekStats.avgSleep !== null
+                  ? `${thisWeekStats.avgSteps?.toLocaleString() ?? "—"} · ${
+                      thisWeekStats.avgSleep ?? "—"
+                    }h`
+                  : "—",
+              prev:
+                prevWeekStats.avgSteps !== null || prevWeekStats.avgSleep !== null
+                  ? `${prevWeekStats.avgSteps?.toLocaleString() ?? "—"} · ${
+                      prevWeekStats.avgSleep ?? "—"
+                    }h`
+                  : "—",
+              delta: null,
+              unit: "",
+            },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-2xl border border-white/[0.06] bg-black/35 p-3.5"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                {stat.label}
+              </p>
+              <p className="tabular-nums mt-1 text-lg font-extrabold text-white">
+                {stat.curr}
+              </p>
+              <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-zinc-400 tabular-nums">
+                <span>Last: {stat.prev}</span>
+                {stat.delta !== null && stat.delta !== 0 && (
+                  <span
+                    className={
+                      stat.delta > 0 ? "text-emerald-300" : "text-amber-300"
+                    }
+                  >
+                    {stat.delta > 0 ? "▲" : "▼"} {Math.abs(stat.delta)}
+                    {stat.unit}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

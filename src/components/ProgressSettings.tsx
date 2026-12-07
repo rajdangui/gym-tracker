@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Download,
+  Dumbbell,
   Footprints,
   RotateCcw,
   Scale,
@@ -11,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { TrackerState, UserGoals, WeightUnit } from "@/types/tracker";
+import { calculateOneRepMax } from "@/lib/calculators";
 import { formatShortDate } from "@/lib/date";
 import WeightUnitToggle from "./WeightUnitToggle";
 
@@ -255,6 +257,64 @@ export default function ProgressSettings({
       ? `${coords[0].x},${svgHeight} ${points} ${coords[coords.length - 1].x},${svgHeight}`
       : "";
 
+  // Exercise-by-exercise strength progression data
+  const exerciseHistory = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        displayName: string;
+        points: Array<{ date: string; bestWeight: number; est1Rm: number }>;
+      }
+    >();
+
+    const sortedDates = Object.keys(state.days).sort();
+    for (const dateKey of sortedDates) {
+      const w = state.days[dateKey]?.workout;
+      if (!w) continue;
+      for (const ex of w.exercises) {
+        let bestWeight = 0;
+        let best1Rm = 0;
+        for (const s of ex.sets) {
+          if (s.weight > 0) {
+            if (s.weight > bestWeight) bestWeight = s.weight;
+            const orm =
+              s.reps > 0
+                ? calculateOneRepMax(s.weight, Math.min(30, s.reps))?.average ??
+                  s.weight
+                : s.weight;
+            if (orm > best1Rm) best1Rm = orm;
+          }
+        }
+        if (bestWeight > 0) {
+          const norm = ex.name.trim().toLowerCase();
+          const existing = map.get(norm) ?? {
+            displayName: ex.name.trim(),
+            points: [],
+          };
+          existing.points.push({
+            date: dateKey,
+            bestWeight: Math.round(bestWeight * 10) / 10,
+            est1Rm: Math.round(best1Rm * 10) / 10,
+          });
+          map.set(norm, existing);
+        }
+      }
+    }
+
+    return Array.from(map.entries())
+      .map(([key, val]) => ({ key, ...val }))
+      .sort((a, b) => b.points.length - a.points.length);
+  }, [state.days]);
+
+  const [selectedLiftKey, setSelectedLiftKey] = useState<string>("");
+  const [liftMetric, setLiftMetric] = useState<"bestWeight" | "est1Rm">(
+    "bestWeight"
+  );
+  const activeLift =
+    exerciseHistory.find((e) => e.key === selectedLiftKey) ??
+    exerciseHistory[0] ??
+    null;
+
   return (
     <div className="space-y-6">
       {savedNotice && (
@@ -425,6 +485,163 @@ export default function ProgressSettings({
             </div>
           )}
         </div>
+      </div>
+
+      {/* Exercise-by-Exercise Strength Progression */}
+      <div className="glass-card rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+              <Dumbbell className="h-3.5 w-3.5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Exercise Strength Progression
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Track best weight or estimated 1RM per lift over time
+              </p>
+            </div>
+          </div>
+
+          {exerciseHistory.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={activeLift?.key ?? ""}
+                onChange={(e) => setSelectedLiftKey(e.target.value)}
+                aria-label="Select exercise"
+                className="rounded-xl border border-white/10 bg-black/50 px-3 py-1.5 text-xs font-semibold text-white outline-none focus:border-emerald-500"
+              >
+                {exerciseHistory.map((ex) => (
+                  <option key={ex.key} value={ex.key} className="bg-zinc-900">
+                    {ex.displayName} ({ex.points.length})
+                  </option>
+                ))}
+              </select>
+              <div className="flex rounded-xl border border-white/10 bg-black/40 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setLiftMetric("bestWeight")}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    liftMetric === "bestWeight"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Best Weight
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiftMetric("est1Rm")}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    liftMetric === "est1Rm"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Est. 1RM
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!activeLift ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-white/10 bg-black/25 p-6 text-center text-xs text-zinc-400">
+            Log weighted sets in Workouts to unlock your exercise-by-exercise strength chart.
+          </div>
+        ) : (() => {
+          const pad = 16;
+          const pts = activeLift.points;
+          const vals = pts.map((p) =>
+            liftMetric === "bestWeight" ? p.bestWeight : p.est1Rm
+          );
+          const firstVal = vals[0];
+          const latestVal = vals[vals.length - 1];
+          const bestVal = Math.max(...vals);
+          const diff = Math.round((latestVal - firstVal) * 10) / 10;
+          const minL = Math.min(...vals) - 2;
+          const maxL = Math.max(...vals) + 2;
+          const rangeL = Math.max(1, maxL - minL);
+          const lCoords = pts.map((p, idx) => {
+            const v = liftMetric === "bestWeight" ? p.bestWeight : p.est1Rm;
+            const x =
+              pts.length === 1
+                ? svgWidth / 2
+                : pad + (idx / (pts.length - 1)) * (svgWidth - pad * 2);
+            const y =
+              svgHeight - pad - ((v - minL) / rangeL) * (svgHeight - pad * 2);
+            return { x, y, date: p.date, v };
+          });
+          const lPoints = lCoords.map((c) => `${c.x},${c.y}`).join(" ");
+          const lArea =
+            lCoords.length >= 2
+              ? `${lCoords[0].x},${svgHeight} ${lPoints} ${
+                  lCoords[lCoords.length - 1].x
+                },${svgHeight}`
+              : "";
+
+          return (
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+                <span className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-bold text-emerald-300">
+                  Latest: {latestVal} {state.goals.weightUnit}
+                </span>
+                <span className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1 font-bold text-amber-300">
+                  All-Time Best: {bestVal} {state.goals.weightUnit}
+                </span>
+                {pts.length >= 2 && (
+                  <span
+                    className={`font-semibold ${
+                      diff >= 0 ? "text-emerald-300" : "text-rose-300"
+                    }`}
+                  >
+                    {diff >= 0 ? "+" : ""}
+                    {diff} {state.goals.weightUnit} since {formatShortDate(pts[0].date)}
+                  </span>
+                )}
+              </div>
+
+              <svg
+                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                className="h-36 w-full overflow-visible"
+              >
+                <defs>
+                  <linearGradient id="liftGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {lArea && <polygon points={lArea} fill="url(#liftGrad)" />}
+                {lCoords.length >= 2 && (
+                  <polyline
+                    fill="none"
+                    stroke="#34d399"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={lPoints}
+                  />
+                )}
+                {lCoords.map((c) => (
+                  <circle
+                    key={c.date}
+                    cx={c.x}
+                    cy={c.y}
+                    r={4.5}
+                    fill="#a7f3d0"
+                    stroke="#09090b"
+                    strokeWidth={2}
+                  />
+                ))}
+              </svg>
+              <div className="flex justify-between text-[11px] font-medium text-zinc-500">
+                <span>{formatShortDate(pts[0].date)}</span>
+                <span>{formatShortDate(pts[pts.length - 1].date)}</span>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Daily Wellness Metrics (Steps, Sleep, Resting HR) */}
