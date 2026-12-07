@@ -22,6 +22,7 @@ import type {
   LengthUnit,
   MuscleGroup,
   NavTab,
+  ReminderPreferences,
   SupplementItem,
   TrackerState,
   UserGoals,
@@ -35,6 +36,7 @@ import { convertTrackerWeights } from "@/lib/units";
 import type { AgentAction } from "@/lib/agent-types";
 import { WORKOUT_TEMPLATES } from "@/lib/presets";
 import { buildWaterPlan, formatSlotTime, slotMinutes } from "@/lib/water-plan";
+import { playGentleChime, sendAppNotification } from "@/lib/notifications";
 import { DateJumpModal } from "./DateJumpModal";
 import PullToRefresh from "./PullToRefresh";
 import PulseAgent from "./PulseAgent";
@@ -173,9 +175,11 @@ export default function GymTrackerApp() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("offline-guest");
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [waterReminderBanner, setWaterReminderBanner] = useState<{
+    kind?: "water" | "workout" | "supplements";
     slotId: string;
     time: string;
     amountMl: number;
+    message?: string;
   } | null>(null);
   const notifiedSlotsRef = useRef<Set<string>>(new Set());
 
@@ -271,55 +275,123 @@ export default function GymTrackerApp() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [session, lastSyncedAt]);
 
-  // Check scheduled water slots every 30s when reminders are enabled
+  // Check scheduled water, workout & supplement reminders every 30s
   useEffect(() => {
     const plan = state.waterPlan;
-    if (!plan?.remindersEnabled || plan.slots.length === 0) return;
+    const prefs = state.reminderPrefs ?? {
+      workoutEnabled: false,
+      workoutTime: "18:00",
+      supplementsEnabled: false,
+      soundEnabled: true,
+    };
 
-    const checkSlots = () => {
+    const checkAllReminders = () => {
       const todayKey = getTodayKey();
       const now = new Date();
       const nowMins = now.getHours() * 60 + now.getMinutes();
-      const todayEntries = stateRef.current.days[todayKey]?.waterEntries ?? [];
+      const todayLog = stateRef.current.days[todayKey];
+      const todayEntries = todayLog?.waterEntries ?? [];
 
-      for (const slot of plan.slots) {
-        const sMins = slotMinutes(slot.time);
-        const key = `${todayKey}:${slot.id}`;
-        const alreadyLogged = todayEntries.some((w) => w.slotId === slot.id);
-        if (
-          !alreadyLogged &&
-          !notifiedSlotsRef.current.has(key) &&
-          nowMins >= sMins &&
-          nowMins <= sMins + 15
-        ) {
-          notifiedSlotsRef.current.add(key);
-          setWaterReminderBanner({
-            slotId: slot.id,
-            time: slot.time,
-            amountMl: slot.amountMl,
-          });
+      // 1. Water schedule slots
+      if (plan?.remindersEnabled && plan.slots.length > 0) {
+        for (const slot of plan.slots) {
+          const sMins = slotMinutes(slot.time);
+          const key = `${todayKey}:water:${slot.id}`;
+          const alreadyLogged = todayEntries.some((w) => w.slotId === slot.id);
           if (
-            typeof Notification !== "undefined" &&
-            Notification.permission === "granted"
+            !alreadyLogged &&
+            !notifiedSlotsRef.current.has(key) &&
+            nowMins >= sMins &&
+            nowMins <= sMins + 15
           ) {
-            try {
-              new Notification("IronPulse Hydration Reminder", {
-                body: `Time for your ${formatSlotTime(slot.time)} drink (${slot.amountMl} ml)!`,
-                icon: "/icon-192.png",
+            notifiedSlotsRef.current.add(key);
+            setWaterReminderBanner({
+              kind: "water",
+              slotId: slot.id,
+              time: slot.time,
+              amountMl: slot.amountMl,
+            });
+            if (prefs.soundEnabled) playGentleChime(true);
+            void sendAppNotification({
+              title: "IronPulse Hydration Reminder",
+              body: `Time for your ${formatSlotTime(slot.time)} drink (${slot.amountMl} ml)!`,
+              tag: `water-${slot.id}`,
+            });
+            return;
+          }
+        }
+      }
+
+      // 2. Daily workout reminder
+      if (prefs.workoutEnabled && prefs.workoutTime && !todayLog?.workout) {
+        const wMins = slotMinutes(prefs.workoutTime);
+        const wKey = `${todayKey}:workout`;
+        if (
+          !notifiedSlotsRef.current.has(wKey) &&
+          nowMins >= wMins &&
+          nowMins <= wMins + 20
+        ) {
+          notifiedSlotsRef.current.add(wKey);
+          setWaterReminderBanner({
+            kind: "workout",
+            slotId: "workout",
+            time: prefs.workoutTime,
+            amountMl: 0,
+            message: "Time to train! Start today's workout session.",
+          });
+          if (prefs.soundEnabled) playGentleChime(true);
+          void sendAppNotification({
+            title: "IronPulse Workout Reminder",
+            body: "Time to train! Open Workouts to start today's session.",
+            tag: "ironpulse-workout",
+          });
+          return;
+        }
+      }
+
+      // 3. Supplement timing reminders
+      const sups = stateRef.current.supplements ?? [];
+      if (prefs.supplementsEnabled && sups.length > 0) {
+        const taken = todayLog?.takenSupplements ?? [];
+        const untaken = sups.filter((s) => !taken.includes(s.id));
+        if (untaken.length > 0) {
+          const windows = [
+            { id: "morning", time: "08:30", label: "Morning supplements" },
+            { id: "evening", time: "21:30", label: "Evening / Before Bed supplements" },
+          ];
+          for (const win of windows) {
+            const winMins = slotMinutes(win.time);
+            const sKey = `${todayKey}:sup:${win.id}`;
+            if (
+              !notifiedSlotsRef.current.has(sKey) &&
+              nowMins >= winMins &&
+              nowMins <= winMins + 20
+            ) {
+              notifiedSlotsRef.current.add(sKey);
+              setWaterReminderBanner({
+                kind: "supplements",
+                slotId: win.id,
+                time: win.time,
+                amountMl: 0,
+                message: `Don't forget your ${win.label} (${untaken.length} remaining today).`,
               });
-            } catch {
-              // Ignore if browser restricts Notification constructor
+              if (prefs.soundEnabled) playGentleChime(true);
+              void sendAppNotification({
+                title: "IronPulse Supplement Reminder",
+                body: `You have ${untaken.length} supplement(s) left to take today.`,
+                tag: `ironpulse-sup-${win.id}`,
+              });
+              break;
             }
           }
-          break;
         }
       }
     };
 
-    checkSlots();
-    const id = window.setInterval(checkSlots, 30_000);
+    checkAllReminders();
+    const id = window.setInterval(checkAllReminders, 30_000);
     return () => window.clearInterval(id);
-  }, [state.waterPlan]);
+  }, [state.waterPlan, state.reminderPrefs]);
 
   const currentDay: DayLog =
     state.days[selectedDate] ?? createEmptyDay(selectedDate);
@@ -973,25 +1045,56 @@ export default function GymTrackerApp() {
               <div className="flex items-center gap-2">
                 <Droplets className="h-4 w-4 shrink-0 text-cyan-400" />
                 <span>
-                  Hydration reminder ({formatSlotTime(waterReminderBanner.time)}):
-                  Time for{" "}
-                  <strong>{waterReminderBanner.amountMl} ml</strong> of water!
+                  {waterReminderBanner.kind === "workout" ||
+                  waterReminderBanner.kind === "supplements" ? (
+                    waterReminderBanner.message
+                  ) : (
+                    <>
+                      Hydration reminder ({formatSlotTime(waterReminderBanner.time)}):
+                      Time for{" "}
+                      <strong>{waterReminderBanner.amountMl} ml</strong> of water!
+                    </>
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleAddWater(
-                      waterReminderBanner.amountMl,
-                      waterReminderBanner.slotId
-                    );
-                    setWaterReminderBanner(null);
-                  }}
-                  className="rounded-xl bg-cyan-400 px-3 py-1.5 font-bold text-zinc-950 transition hover:bg-cyan-300"
-                >
-                  Log {waterReminderBanner.amountMl}ml
-                </button>
+                {waterReminderBanner.kind === "workout" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("workout");
+                      setWaterReminderBanner(null);
+                    }}
+                    className="rounded-xl bg-emerald-400 px-3 py-1.5 font-bold text-zinc-950 transition hover:bg-emerald-300"
+                  >
+                    Open Workouts
+                  </button>
+                ) : waterReminderBanner.kind === "supplements" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("supplements");
+                      setWaterReminderBanner(null);
+                    }}
+                    className="rounded-xl bg-teal-400 px-3 py-1.5 font-bold text-zinc-950 transition hover:bg-teal-300"
+                  >
+                    Open Supplements
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAddWater(
+                        waterReminderBanner.amountMl,
+                        waterReminderBanner.slotId
+                      );
+                      setWaterReminderBanner(null);
+                    }}
+                    className="rounded-xl bg-cyan-400 px-3 py-1.5 font-bold text-zinc-950 transition hover:bg-cyan-300"
+                  >
+                    Log {waterReminderBanner.amountMl}ml
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setWaterReminderBanner(null)}
@@ -1121,6 +1224,9 @@ export default function GymTrackerApp() {
               onChangeWeightUnit={handleChangeWeightUnit}
               onChangeLengthUnit={handleChangeLengthUnit}
               onToggleReminders={handleToggleReminders}
+              onUpdateReminderPrefs={(prefs: ReminderPreferences) =>
+                setState((prev) => ({ ...prev, reminderPrefs: prefs }))
+              }
               onClearWaterPlan={handleClearWaterPlan}
               onImportState={setState}
               onResetAll={handleResetAll}

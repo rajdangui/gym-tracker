@@ -19,7 +19,20 @@ import {
   User,
 } from "lucide-react";
 import UserAvatar from "./UserAvatar";
-import type { LengthUnit, TrackerState, WeightUnit } from "@/types/tracker";
+import type {
+  LengthUnit,
+  ReminderPreferences,
+  TrackerState,
+  WeightUnit,
+} from "@/types/tracker";
+import {
+  type NotificationStatus,
+  getNotificationStatus,
+  isIosBrowserNotStandalone,
+  playGentleChime,
+  requestAppNotificationPermission,
+  sendAppNotification,
+} from "@/lib/notifications";
 import {
   type CloudAuthSession,
   type SyncStatus,
@@ -44,6 +57,7 @@ interface AppSettingsProps {
   onChangeWeightUnit: (unit: WeightUnit) => void;
   onChangeLengthUnit: (unit: LengthUnit) => void;
   onToggleReminders: (enabled: boolean) => void;
+  onUpdateReminderPrefs?: (prefs: ReminderPreferences) => void;
   onClearWaterPlan: () => void;
   onImportState: (next: TrackerState) => void;
   onResetAll: () => void;
@@ -61,6 +75,7 @@ export default function AppSettings({
   onChangeWeightUnit,
   onChangeLengthUnit,
   onToggleReminders,
+  onUpdateReminderPrefs,
   onClearWaterPlan,
   onImportState,
   onResetAll,
@@ -72,6 +87,15 @@ export default function AppSettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [notifStatus, setNotifStatus] = useState<NotificationStatus>(() =>
+    getNotificationStatus()
+  );
+  const reminderPrefs: ReminderPreferences = state.reminderPrefs ?? {
+    workoutEnabled: false,
+    workoutTime: "18:00",
+    supplementsEnabled: false,
+    soundEnabled: true,
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleGoogle = async () => {
@@ -451,11 +475,11 @@ export default function AppSettings({
           </div>
         </div>
 
-        <div className="glass-card rounded-3xl p-5">
+        <div className="glass-card space-y-3.5 rounded-3xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
-                {state.waterPlan?.remindersEnabled ? (
+                {notifStatus === "granted" ? (
                   <Bell className="h-4 w-4" />
                 ) : (
                   <BellOff className="h-4 w-4" />
@@ -463,40 +487,189 @@ export default function AppSettings({
               </span>
               <div>
                 <h3 className="text-sm font-bold text-white">
-                  Hydration Reminders
+                  Notifications &amp; Reminders
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  {state.waterPlan?.slots?.length
-                    ? `${state.waterPlan.slots.length} scheduled slots`
-                    : "No schedule active yet"}
+                  Status:{" "}
+                  <span
+                    className={
+                      notifStatus === "granted"
+                        ? "font-semibold text-emerald-300"
+                        : notifStatus === "denied"
+                        ? "font-semibold text-rose-300"
+                        : "font-semibold text-amber-300"
+                    }
+                  >
+                    {notifStatus === "granted"
+                      ? "Allowed"
+                      : notifStatus === "denied"
+                      ? "Blocked in Browser"
+                      : notifStatus === "unsupported"
+                      ? "Unavailable"
+                      : "Not Enabled"}
+                  </span>
                 </p>
               </div>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {notifStatus !== "granted" && notifStatus !== "unsupported" && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = await requestAppNotificationPermission();
+                    setNotifStatus(next);
+                    if (next === "granted") {
+                      playGentleChime(true);
+                      await sendAppNotification({
+                        title: "IronPulse Notifications Enabled",
+                        body: "You'll receive hydration, workout, supplement, and rest timer alerts.",
+                        tag: "ironpulse-test",
+                      });
+                    }
+                  }}
+                  className="rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-cyan-400"
+                >
+                  Enable Alerts
+                </button>
+              )}
+              {notifStatus === "granted" && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    playGentleChime(true);
+                    const ok = await sendAppNotification({
+                      title: "IronPulse Test Notification",
+                      body: "Notifications & chimes are working on this device!",
+                      tag: "ironpulse-test",
+                    });
+                    setInfo(
+                      ok
+                        ? "Test notification sent!"
+                        : "Could not send browser notification — check OS notification settings."
+                    );
+                    window.setTimeout(() => setInfo(null), 3000);
+                  }}
+                  className="rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                >
+                  Send Test
+                </button>
+              )}
+            </div>
+          </div>
+
+          {isIosBrowserNotStandalone() && (
+            <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+              On iPhone, install IronPulse to your Home Screen from Safari (Share → Add to Home Screen) to enable push/lock-screen notifications.
+            </p>
+          )}
+
+          <div className="space-y-2 border-t border-white/[0.06] pt-3 text-xs">
             {state.waterPlan?.slots?.length ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onToggleReminders(!state.waterPlan?.remindersEnabled)
-                  }
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                    state.waterPlan.remindersEnabled
-                      ? "border-cyan-500/35 bg-cyan-500/15 text-cyan-300"
-                      : "border-white/10 bg-white/[0.04] text-zinc-400"
-                  }`}
-                >
-                  {state.waterPlan.remindersEnabled ? "On" : "Off"}
-                </button>
-                <button
-                  type="button"
-                  onClick={onClearWaterPlan}
-                  className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300"
-                >
-                  Clear
-                </button>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-zinc-300">
+                  Hydration schedule ({state.waterPlan.slots.length} slots)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleReminders(!state.waterPlan?.remindersEnabled)
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                      state.waterPlan.remindersEnabled
+                        ? "border-cyan-500/35 bg-cyan-500/15 text-cyan-300"
+                        : "border-white/10 bg-white/[0.04] text-zinc-400"
+                    }`}
+                  >
+                    {state.waterPlan.remindersEnabled ? "On" : "Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClearWaterPlan}
+                    className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-300"
+                  >
+                    Clear
+                  </button>
+                </div>
               </div>
-            ) : (
-              <span className="text-xs text-zinc-500">Ask Pulse to set up</span>
+            ) : null}
+
+            {onUpdateReminderPrefs && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-zinc-300">Daily Workout Reminder</span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      value={reminderPrefs.workoutTime}
+                      onChange={(e) =>
+                        onUpdateReminderPrefs({
+                          ...reminderPrefs,
+                          workoutTime: e.target.value,
+                        })
+                      }
+                      className="rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white outline-none [color-scheme:dark]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateReminderPrefs({
+                          ...reminderPrefs,
+                          workoutEnabled: !reminderPrefs.workoutEnabled,
+                        })
+                      }
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                        reminderPrefs.workoutEnabled
+                          ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/10 bg-white/[0.04] text-zinc-400"
+                      }`}
+                    >
+                      {reminderPrefs.workoutEnabled ? "On" : "Off"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-300">Supplement Timing Reminders</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateReminderPrefs({
+                        ...reminderPrefs,
+                        supplementsEnabled: !reminderPrefs.supplementsEnabled,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                      reminderPrefs.supplementsEnabled
+                        ? "border-teal-500/35 bg-teal-500/15 text-teal-300"
+                        : "border-white/10 bg-white/[0.04] text-zinc-400"
+                    }`}
+                  >
+                    {reminderPrefs.supplementsEnabled ? "On" : "Off"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-300">Chime &amp; Vibration</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateReminderPrefs({
+                        ...reminderPrefs,
+                        soundEnabled: !reminderPrefs.soundEnabled,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                      reminderPrefs.soundEnabled
+                        ? "border-violet-500/35 bg-violet-500/15 text-violet-300"
+                        : "border-white/10 bg-white/[0.04] text-zinc-400"
+                    }`}
+                  >
+                    {reminderPrefs.soundEnabled ? "On" : "Off"}
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>

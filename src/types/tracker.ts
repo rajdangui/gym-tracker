@@ -167,6 +167,13 @@ export interface WeeklyPlanDay {
   exercises: WeeklyPlanExercise[];
 }
 
+export interface ReminderPreferences {
+  workoutEnabled: boolean;
+  workoutTime: string; // HH:MM (24h)
+  supplementsEnabled: boolean;
+  soundEnabled: boolean;
+}
+
 export interface TrackerState {
   goals: UserGoals;
   days: Record<string, DayLog>;
@@ -174,6 +181,7 @@ export interface TrackerState {
   profile?: UserProfile;
   supplements?: SupplementItem[];
   weeklyPlan?: WeeklyPlanDay[];
+  reminderPrefs?: ReminderPreferences;
 }
 
 export interface WorkoutTemplate {

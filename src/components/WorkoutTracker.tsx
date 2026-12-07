@@ -39,6 +39,7 @@ import {
   searchLocalWorkoutTitles,
 } from "@/lib/exercise-db";
 import { generateId, parseDateKey } from "@/lib/date";
+import { playGentleChime, sendAppNotification } from "@/lib/notifications";
 import WeightUnitToggle from "./WeightUnitToggle";
 import FormGuideModal from "./FormGuideModal";
 
@@ -211,6 +212,12 @@ export default function WorkoutTracker({
       setRestSeconds((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
+          playGentleChime(true);
+          void sendAppNotification({
+            title: "Rest Timer Complete!",
+            body: "Time for your next set.",
+            tag: "ironpulse-rest-timer",
+          });
           return 0;
         }
         return prev - 1;
