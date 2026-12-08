@@ -199,13 +199,14 @@ export default function WorkoutTracker({
   useEffect(() => {
     const q = newExerciseName.trim();
     if (!q) {
-      setExerciseSuggestions([]);
+      setExerciseSuggestions(searchLocalExercises("", newMuscleGroup));
       setLoadingExerciseSuggest(false);
       return;
     }
 
     // Show instant local matches immediately
-    setExerciseSuggestions(searchLocalExercises(q));
+    const local = searchLocalExercises(q, newMuscleGroup);
+    setExerciseSuggestions(local);
 
     if (q.length < 2) return;
     setLoadingExerciseSuggest(true);
@@ -222,7 +223,7 @@ export default function WorkoutTracker({
           );
         } else {
           setSuggestError(null);
-          if (Array.isArray(data?.exercises)) {
+          if (Array.isArray(data?.exercises) && data.exercises.length > 0) {
             setExerciseSuggestions(data.exercises);
           }
         }
@@ -234,7 +235,7 @@ export default function WorkoutTracker({
     }, 240);
 
     return () => window.clearTimeout(timer);
-  }, [newExerciseName]);
+  }, [newExerciseName, newMuscleGroup]);
 
   useEffect(() => {
     const q = workout?.title?.trim() ?? "";
@@ -1589,7 +1590,7 @@ export default function WorkoutTracker({
                   setShowExerciseDropdown(true);
                   const el = e.currentTarget;
                   window.setTimeout(() => {
-                    el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    el.scrollIntoView({ behavior: "smooth", block: "start" });
                   }, 140);
                 }}
                 onBlur={() =>
@@ -1614,7 +1615,7 @@ export default function WorkoutTracker({
               )}
 
               {showExerciseDropdown && exerciseSuggestions.length > 0 && (
-                <div className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-44 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl sm:max-h-56">
                   <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     Recommended Exercises (tap to add)
                   </p>

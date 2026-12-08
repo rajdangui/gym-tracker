@@ -106,9 +106,23 @@ export const WORKOUT_TITLE_SUGGESTIONS: string[] = [
   "HIIT Cardio & Abs",
 ];
 
-export function searchLocalExercises(query: string): ExerciseSuggestion[] {
+export function searchLocalExercises(
+  query: string,
+  preferredMuscle?: MuscleGroup
+): ExerciseSuggestion[] {
   const q = query.trim();
-  if (!q) return [];
+  if (!q) {
+    const pool = preferredMuscle
+      ? CURATED_EXERCISES.filter((ex) => ex.muscleGroup === preferredMuscle)
+      : CURATED_EXERCISES;
+    return (pool.length > 0 ? pool : CURATED_EXERCISES)
+      .slice(0, 8)
+      .map((ex) => ({
+        name: ex.name,
+        muscleGroup: ex.muscleGroup,
+        source: "curated",
+      }));
+  }
 
   const scored: Array<{ score: number; item: ExerciseSuggestion }> = [];
   for (const ex of CURATED_EXERCISES) {
