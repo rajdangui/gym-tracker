@@ -141,7 +141,14 @@ export default function PulseAgent({
   onExecuteActions,
 }: PulseAgentProps) {
   const [open, setOpen] = useState(false);
-  const [promptDismissed, setPromptDismissed] = useState(false);
+  const [promptDismissed, setPromptDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.sessionStorage.getItem("ironpulse_pulse_prompt_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [promptIdx, setPromptIdx] = useState(0);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -158,7 +165,6 @@ export default function PulseAgent({
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setPromptDismissed(false);
     setPromptIdx(0);
   }, [activeTab]);
 
@@ -297,6 +303,11 @@ export default function PulseAgent({
                 onClick={(e) => {
                   e.stopPropagation();
                   setPromptDismissed(true);
+                  try {
+                    window.sessionStorage.setItem("ironpulse_pulse_prompt_dismissed", "1");
+                  } catch {
+                    // ignore storage errors
+                  }
                 }}
                 aria-label="Dismiss prompt"
                 className="absolute right-1.5 top-1.5 rounded-md p-1 text-zinc-500 transition hover:text-white"

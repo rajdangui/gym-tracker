@@ -8,6 +8,8 @@ import {
   BookmarkPlus,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
   Dumbbell,
   Loader2,
   Pause,
@@ -142,6 +144,8 @@ export default function WorkoutTracker({
   const [restPreset, setRestPreset] = useState(90);
   const [restSeconds, setRestSeconds] = useState(90);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [showRestTimer, setShowRestTimer] = useState(false);
+  const [expandSplitInWorkout, setExpandSplitInWorkout] = useState(false);
 
   // Add exercise form + SEO auto-recommend state
   const [newExerciseName, setNewExerciseName] = useState("");
@@ -434,87 +438,100 @@ export default function WorkoutTracker({
     : 0;
 
   return (
-    <div className="space-y-6">
-      {/* Rest Timer Cockpit */}
-      <div className="glass-card relative overflow-hidden rounded-3xl p-5">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl"
-        />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25">
-              <Timer className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
-                Rest Timer
-              </p>
-              <p className="tabular-nums font-mono text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_0_12px_rgba(52,211,153,0.3)]">
-                {formatTimer(restSeconds)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <div className="grid w-full grid-cols-5 rounded-xl border border-white/[0.08] bg-black/40 p-1 sm:flex sm:w-auto">
-              {[30, 60, 90, 120, 180].map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => startTimerWith(sec)}
-                  className={`tabular-nums rounded-lg py-2 text-xs font-semibold transition sm:px-2.5 sm:py-1 ${
-                    restPreset === sec && timerRunning
-                      ? "bg-emerald-500 text-zinc-950 shadow-sm"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {sec}s
-                </button>
-              ))}
-            </div>
-
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setTimerRunning((r) => !r)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-2.5 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 active:scale-95 sm:flex-initial sm:py-2"
-              >
-                {timerRunning ? (
-                  <>
-                    <Pause className="h-3.5 w-3.5" />
-                    Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5" />
-                    Start
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTimerRunning(false);
-                  setRestSeconds(restPreset);
-                }}
-                aria-label="Reset timer"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.05] text-zinc-300 transition hover:bg-white/[0.1] sm:h-9 sm:w-9"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+    <div className="space-y-4">
+      {/* Compact Rest Timer Cockpit (auto-shown during active workout or when timer is running) */}
+      {workout || timerRunning || showRestTimer ? (
+        <div className="glass-card relative overflow-hidden rounded-3xl p-4">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
-            style={{
-              width: `${restPreset > 0 ? (restSeconds / restPreset) * 100 : 0}%`,
-            }}
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl"
           />
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25">
+                <Timer className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                  Rest Timer
+                </p>
+                <p className="tabular-nums font-mono text-2xl font-extrabold tracking-tight text-white">
+                  {formatTimer(restSeconds)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+              <div className="grid w-full grid-cols-5 rounded-xl border border-white/[0.08] bg-black/40 p-1 sm:flex sm:w-auto">
+                {[30, 60, 90, 120, 180].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => startTimerWith(sec)}
+                    className={`tabular-nums rounded-lg py-1.5 text-xs font-semibold transition sm:px-2.5 sm:py-1 ${
+                      restPreset === sec && timerRunning
+                        ? "bg-emerald-500 text-zinc-950 shadow-sm"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setTimerRunning((r) => !r)}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-500/20 transition hover:brightness-105 active:scale-95 sm:flex-initial"
+                >
+                  {timerRunning ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" />
+                      Pause
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" />
+                      Start
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setRestSeconds(restPreset);
+                  }}
+                  aria-label="Reset timer"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.05] text-zinc-300 transition hover:bg-white/[0.1]"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
+              style={{
+                width: `${restPreset > 0 ? (restSeconds / restPreset) * 100 : 0}%`,
+              }}
+            />
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowRestTimer(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.08]"
+          >
+            <Timer className="h-3.5 w-3.5 text-emerald-400" />
+            Rest Timer ({formatTimer(restSeconds)})
+          </button>
+        </div>
+      )}
 
       {/* Undo Deleted Split Banner */}
       {weeklyPlan.length === 0 && pastPlans.length > 0 && onApplyWeeklyPlan && (
@@ -544,10 +561,20 @@ export default function WorkoutTracker({
           commitWeeklyPlan(next);
         };
 
+        const isSplitExpanded = !workout || expandSplitInWorkout;
+
         return (
           <div className="glass-card rounded-3xl p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (workout) setExpandSplitInWorkout((v) => !v);
+                }}
+                className={`flex items-center gap-2 text-left ${
+                  workout ? "cursor-pointer" : "cursor-default"
+                }`}
+              >
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
                   <CalendarDays className="h-3.5 w-3.5" />
                 </span>
@@ -555,69 +582,85 @@ export default function WorkoutTracker({
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
                     Your Weekly Split
                   </h3>
-                  <p className="text-[10px] text-zinc-500">
-                    Saved to your account · Undo/Redo supported
-                  </p>
+                  {workout && activePlanDay && (
+                    <p className="text-[11px] text-zinc-400">
+                      {activePlanDay.day.toUpperCase()}: {activePlanDay.title}
+                    </p>
+                  )}
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {onApplyWeeklyPlan && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={pastPlans.length === 0}
-                      onClick={handleUndoPlan}
-                      title="Undo"
-                      aria-label="Undo split change"
-                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 disabled:opacity-30"
-                    >
-                      <Undo2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={futurePlans.length === 0}
-                      onClick={handleRedoPlan}
-                      title="Redo"
-                      aria-label="Redo split change"
-                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 disabled:opacity-30"
-                    >
-                      <Redo2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingWeeklyPlan((v) => !v)}
-                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
-                        editingWeeklyPlan
-                          ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
-                          : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
-                      }`}
-                    >
-                      <Pencil className="h-3 w-3" />
-                      {editingWeeklyPlan ? "Done" : "Edit Split"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDeleteWeeklyPlan}
-                      title="Delete weekly split"
-                      aria-label="Delete weekly split"
-                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/20"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </>
+                {workout && (
+                  <span className="ml-1 text-zinc-400">
+                    {isSplitExpanded ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </span>
                 )}
-                {activePlanDay && !activePlanDay.isRest && (
-                  <button
-                    type="button"
-                    onClick={() => loadWeeklyPlanDay(activePlanDay)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
-                  >
-                    <Play className="h-3 w-3" />
-                    Load {activePlanDay.day.toUpperCase()}
-                  </button>
-                )}
-              </div>
+              </button>
+              {isSplitExpanded && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {onApplyWeeklyPlan && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pastPlans.length === 0}
+                        onClick={handleUndoPlan}
+                        title="Undo"
+                        aria-label="Undo split change"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 disabled:opacity-30"
+                      >
+                        <Undo2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={futurePlans.length === 0}
+                        onClick={handleRedoPlan}
+                        title="Redo"
+                        aria-label="Redo split change"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 disabled:opacity-30"
+                      >
+                        <Redo2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingWeeklyPlan((v) => !v)}
+                        className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                          editingWeeklyPlan
+                            ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
+                            : "border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10"
+                        }`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                        {editingWeeklyPlan ? "Done" : "Edit"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDeleteWeeklyPlan}
+                        title="Delete weekly split"
+                        aria-label="Delete weekly split"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/20"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                  {activePlanDay && !activePlanDay.isRest && (
+                    <button
+                      type="button"
+                      onClick={() => loadWeeklyPlanDay(activePlanDay)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+                    >
+                      <Play className="h-3 w-3" />
+                      Start {activePlanDay.day.toUpperCase()}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
+
+            {isSplitExpanded && (
+              <>
 
             <div className="mt-3 grid grid-cols-7 gap-1">
               {WEEKDAY_LABELS.map((w) => {
@@ -985,6 +1028,8 @@ export default function WorkoutTracker({
                   </>
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
         );
