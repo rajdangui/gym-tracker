@@ -819,11 +819,18 @@ export default function GymTrackerApp() {
     await syncWithCloudAccount(nextSession, stateRef.current);
   };
 
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
+
   const handleSignOut = () => {
+    setConfirmSignOutOpen(true);
+  };
+
+  const executeSignOut = () => {
     signOutCloud();
     setSession(null);
     setSyncStatus("offline-guest");
     setLastSyncedAt(null);
+    setConfirmSignOutOpen(false);
   };
 
   const handleManualSync = async () => {
@@ -1456,6 +1463,15 @@ export default function GymTrackerApp() {
         }}
         onConfirm={executeResetAll}
         onCancel={() => setConfirmResetOpen(false)}
+      />
+
+      <ConfirmModal
+        open={confirmSignOutOpen}
+        title="Sign Out of Cloud Sync?"
+        description="You will switch back to local offline mode on this device. Any future changes won't sync to your cloud account until you sign back in."
+        confirmLabel="Sign Out"
+        onConfirm={executeSignOut}
+        onCancel={() => setConfirmSignOutOpen(false)}
       />
     </div>
   );
