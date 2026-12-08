@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Droplets,
@@ -418,6 +419,7 @@ export default function GymTrackerApp() {
         { id: generateId(), amountMl, timestamp: formatTimeNow(), slotId },
       ],
     }));
+    showToast(`Added ${amountMl} ml water`);
   };
 
   const handleDeleteWater = (id: string) => {
@@ -432,6 +434,7 @@ export default function GymTrackerApp() {
       ...day,
       foodEntries: [...day.foodEntries, entry],
     }));
+    showToast(`Added ${entry.name} (${entry.calories} kcal) to ${entry.meal}`);
   };
 
   const handleDeleteFood = (id: string) => {
@@ -442,10 +445,23 @@ export default function GymTrackerApp() {
   };
 
   const handleChangeWorkout = (workout: WorkoutLog | null) => {
+    const prevWorkout = currentDay.workout;
     updateCurrentDay((day) => ({
       ...day,
       workout,
     }));
+    if (!prevWorkout && workout) {
+      showToast(`Started workout: ${workout.title}`);
+    } else if (
+      prevWorkout &&
+      workout &&
+      workout.exercises.length > prevWorkout.exercises.length
+    ) {
+      const addedEx = workout.exercises[workout.exercises.length - 1];
+      showToast(`Added ${addedEx.name} to workout`);
+    } else if (prevWorkout && !workout) {
+      showToast("Cleared today's workout");
+    }
   };
 
   const handleSaveBodyWeight = (weight: number | null) => {
@@ -506,6 +522,7 @@ export default function GymTrackerApp() {
       ...prev,
       supplements: [...(prev.supplements ?? []), item],
     }));
+    showToast(`Added ${item.name} (${item.dosage}) to supplements`);
   };
 
   const handleDeleteSupplement = (id: string) => {
@@ -820,6 +837,22 @@ export default function GymTrackerApp() {
   };
 
   const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
+  const [actionToast, setActionToast] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setActionToast({ id: Date.now(), message });
+    toastTimerRef.current = window.setTimeout(() => {
+      setActionToast(null);
+      toastTimerRef.current = null;
+    }, 2400);
+  }, []);
 
   const handleSignOut = () => {
     setConfirmSignOutOpen(true);
@@ -1473,6 +1506,18 @@ export default function GymTrackerApp() {
         onConfirm={executeSignOut}
         onCancel={() => setConfirmSignOutOpen(false)}
       />
+
+      {actionToast && (
+        <div
+          key={actionToast.id}
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-24 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center gap-2 rounded-2xl border border-emerald-400/35 bg-zinc-950/95 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-2xl shadow-emerald-950/50 backdrop-blur-md sm:bottom-6"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="truncate">{actionToast.message}</span>
+        </div>
+      )}
     </div>
   );
 }
