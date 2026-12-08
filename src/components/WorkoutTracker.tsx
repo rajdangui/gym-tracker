@@ -48,6 +48,7 @@ import { generateId, parseDateKey } from "@/lib/date";
 import { playGentleChime, sendAppNotification } from "@/lib/notifications";
 import WeightUnitToggle from "./WeightUnitToggle";
 import FormGuideModal from "./FormGuideModal";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface WorkoutTrackerProps {
   workout: WorkoutLog | null;
@@ -99,6 +100,11 @@ export default function WorkoutTracker({
   const [planExSets, setPlanExSets] = useState("3");
   const [planExReps, setPlanExReps] = useState("8-12");
   const [savedSplitToast, setSavedSplitToast] = useState(false);
+  const [confirmClearWorkout, setConfirmClearWorkout] = useState(false);
+  const [pendingDeleteSplit, setPendingDeleteSplit] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   const commitWeeklyPlan = (nextDays: WeeklyPlanDay[]) => {
     if (!onApplyWeeklyPlan) return;
@@ -1065,7 +1071,12 @@ export default function WorkoutTracker({
                         {onDeleteCustomSplit && (
                           <button
                             type="button"
-                            onClick={() => onDeleteCustomSplit(tpl.id)}
+                            onClick={() =>
+                              setPendingDeleteSplit({
+                                id: tpl.id,
+                                name: tpl.name,
+                              })
+                            }
                             aria-label={`Delete ${tpl.name}`}
                             className="rounded-lg p-1 text-zinc-500 hover:text-rose-400"
                           >
@@ -1360,7 +1371,13 @@ export default function WorkoutTracker({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onChangeWorkout(null)}
+                  onClick={() => {
+                    if (workout.exercises.length === 0) {
+                      onChangeWorkout(null);
+                    } else {
+                      setConfirmClearWorkout(true);
+                    }
+                  }}
                   title="Clear workout"
                   className="flex items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-400 transition hover:bg-rose-500/20"
                 >
@@ -1595,6 +1612,32 @@ export default function WorkoutTracker({
       <FormGuideModal
         topic={formGuideTopic}
         onClose={() => setFormGuideTopic(null)}
+      />
+
+      <ConfirmModal
+        open={confirmClearWorkout}
+        title="Clear Today's Workout?"
+        description="This will remove today's active workout and all logged sets for this session."
+        confirmLabel="Clear Workout"
+        onConfirm={() => {
+          onChangeWorkout(null);
+          setConfirmClearWorkout(false);
+        }}
+        onCancel={() => setConfirmClearWorkout(false)}
+      />
+
+      <ConfirmModal
+        open={pendingDeleteSplit !== null}
+        title="Delete Saved Split?"
+        description={`Remove "${pendingDeleteSplit?.name ?? "this split"}" from your saved split templates?`}
+        confirmLabel="Delete Split"
+        onConfirm={() => {
+          if (pendingDeleteSplit && onDeleteCustomSplit) {
+            onDeleteCustomSplit(pendingDeleteSplit.id);
+          }
+          setPendingDeleteSplit(null);
+        }}
+        onCancel={() => setPendingDeleteSplit(null)}
       />
     </div>
   );

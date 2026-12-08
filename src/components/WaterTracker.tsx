@@ -7,6 +7,7 @@ import { WATER_QUICK_AMOUNTS } from "@/lib/presets";
 import { formatShortWeekday, getLastNDays } from "@/lib/date";
 import { formatSlotTime } from "@/lib/water-plan";
 import { getDayTotals } from "@/lib/storage";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface WaterTrackerProps {
   selectedDate: string;
@@ -34,6 +35,7 @@ export default function WaterTracker({
   onNavigateToGoals,
 }: WaterTrackerProps) {
   const [customMl, setCustomMl] = useState("");
+  const [confirmClearPlan, setConfirmClearPlan] = useState(false);
 
   const hasEntries = waterEntries.length > 0;
   const totalMl = waterEntries.reduce((s, w) => s + w.amountMl, 0);
@@ -297,7 +299,7 @@ export default function WaterTracker({
               </button>
               <button
                 type="button"
-                onClick={onClearWaterPlan}
+                onClick={() => setConfirmClearPlan(true)}
                 className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
               >
                 Clear Plan
@@ -413,6 +415,18 @@ export default function WaterTracker({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={confirmClearPlan}
+        title="Clear Water Reminder Plan?"
+        description="This will remove your scheduled water reminder slots. Your logged water entries for today will not be deleted."
+        confirmLabel="Clear Plan"
+        onConfirm={() => {
+          onClearWaterPlan();
+          setConfirmClearPlan(false);
+        }}
+        onCancel={() => setConfirmClearPlan(false)}
+      />
     </div>
   );
 }

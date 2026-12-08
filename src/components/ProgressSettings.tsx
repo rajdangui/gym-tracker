@@ -15,6 +15,7 @@ import type { TrackerState, UserGoals, WeightUnit } from "@/types/tracker";
 import { calculateOneRepMax } from "@/lib/calculators";
 import { formatShortDate } from "@/lib/date";
 import WeightUnitToggle from "./WeightUnitToggle";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface ProgressSettingsProps {
   state: TrackerState;
@@ -112,6 +113,7 @@ export default function ProgressSettings({
     goalsToDraft(state.goals)
   );
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<TrackerState | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
@@ -215,9 +217,17 @@ export default function ProgressSettings({
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as TrackerState;
-        if (parsed && parsed.goals && parsed.days) {
-          onImportState(parsed);
-          setSavedNotice("Backup restored successfully!");
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          parsed.goals &&
+          typeof parsed.goals === "object" &&
+          parsed.days &&
+          typeof parsed.days === "object"
+        ) {
+          setPendingImport(parsed);
+        } else {
+          setSavedNotice("Invalid JSON backup format.");
           window.setTimeout(() => setSavedNotice(null), 2500);
         }
       } catch {
@@ -957,6 +967,23 @@ export default function ProgressSettings({
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        open={pendingImport !== null}
+        title="Restore JSON Backup?"
+        description="Importing this backup will overwrite your current workouts, meals, water logs, splits, and goals. Continue?"
+        confirmLabel="Restore Backup"
+        danger={false}
+        onConfirm={() => {
+          if (pendingImport) {
+            onImportState(pendingImport);
+            setSavedNotice("Backup restored successfully!");
+            window.setTimeout(() => setSavedNotice(null), 2500);
+          }
+          setPendingImport(null);
+        }}
+        onCancel={() => setPendingImport(null)}
+      />
     </div>
   );
 }

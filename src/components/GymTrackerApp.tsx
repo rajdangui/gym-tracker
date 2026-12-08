@@ -33,6 +33,7 @@ import type {
   WorkoutLog,
 } from "@/types/tracker";
 import { convertTrackerWeights } from "@/lib/units";
+import { ConfirmModal } from "./ConfirmModal";
 import type { AgentAction } from "@/lib/agent-types";
 import { WORKOUT_TEMPLATES } from "@/lib/presets";
 import { buildWaterPlan, formatSlotTime, slotMinutes } from "@/lib/water-plan";
@@ -789,9 +790,28 @@ export default function GymTrackerApp() {
     }
   };
 
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
   const handleResetAll = () => {
+    setConfirmResetOpen(true);
+  };
+
+  const executeResetAll = () => {
     setState(createEmptyState());
     setSelectedDate(getTodayKey());
+    setConfirmResetOpen(false);
+  };
+
+  const handleExportBeforeReset = () => {
+    const blob = new Blob([JSON.stringify(stateRef.current, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ironpulse-backup-${selectedDate}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleAuthenticated = async (nextSession: CloudAuthSession) => {
@@ -1422,6 +1442,20 @@ export default function GymTrackerApp() {
         days={state.days}
         onSelectDate={(dateKey) => setSelectedDate(dateKey)}
         onClose={() => setDateJumpOpen(false)}
+      />
+
+      <ConfirmModal
+        open={confirmResetOpen}
+        title="Clear All Data & Targets?"
+        description="This will permanently erase all your logged workouts, meals, water entries, supplements, custom splits, body weight history, and calorie targets. This cannot be undone."
+        confirmLabel="Erase Everything"
+        requireTypedText="DELETE"
+        secondaryAction={{
+          label: "Download JSON Backup First",
+          onClick: handleExportBeforeReset,
+        }}
+        onConfirm={executeResetAll}
+        onCancel={() => setConfirmResetOpen(false)}
       />
     </div>
   );

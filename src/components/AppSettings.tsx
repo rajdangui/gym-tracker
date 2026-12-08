@@ -44,6 +44,7 @@ import {
 import WeightUnitToggle from "./WeightUnitToggle";
 import LengthUnitToggle from "./LengthUnitToggle";
 import PwaInstallButton from "./PwaInstallButton";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface AppSettingsProps {
   state: TrackerState;
@@ -87,6 +88,7 @@ export default function AppSettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<TrackerState | null>(null);
   const [notifStatus, setNotifStatus] = useState<NotificationStatus>(() =>
     getNotificationStatus()
   );
@@ -158,10 +160,17 @@ export default function AppSettings({
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as TrackerState;
-        if (parsed && parsed.goals && parsed.days) {
-          onImportState(parsed);
-          setInfo("Backup restored successfully!");
-          window.setTimeout(() => setInfo(null), 2600);
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          parsed.goals &&
+          typeof parsed.goals === "object" &&
+          parsed.days &&
+          typeof parsed.days === "object"
+        ) {
+          setPendingImport(parsed);
+        } else {
+          setError("Invalid backup format: missing goals or days.");
         }
       } catch {
         setError("Invalid JSON backup file.");
@@ -725,6 +734,23 @@ export default function AppSettings({
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        open={pendingImport !== null}
+        title="Restore JSON Backup?"
+        description="Importing this backup will overwrite your current workouts, meals, water logs, splits, and goals. Continue?"
+        confirmLabel="Restore Backup"
+        danger={false}
+        onConfirm={() => {
+          if (pendingImport) {
+            onImportState(pendingImport);
+            setInfo("Backup restored successfully!");
+            window.setTimeout(() => setInfo(null), 2600);
+          }
+          setPendingImport(null);
+        }}
+        onCancel={() => setPendingImport(null)}
+      />
     </div>
   );
 }
