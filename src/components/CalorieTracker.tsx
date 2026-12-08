@@ -757,7 +757,13 @@ interface ScannedNutritionResult {
                     type="text"
                     inputMode="search"
                     value={searchQuery}
-                    onFocus={() => setShowFoodDropdown(true)}
+                    onFocus={(e) => {
+                      setShowFoodDropdown(true);
+                      const el = e.currentTarget;
+                      window.setTimeout(() => {
+                        el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }, 140);
+                    }}
                     onBlur={() =>
                       window.setTimeout(() => setShowFoodDropdown(false), 180)
                     }
@@ -766,12 +772,12 @@ interface ScannedNutritionResult {
                       setShowFoodDropdown(true);
                     }}
                     placeholder="Search foods (e.g. chicken, roti, paneer, oats)..."
-                    className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                    className="scroll-mt-20 w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
                   />
                   {showFoodDropdown &&
                     searchQuery.trim().length > 0 &&
                     searchResults.length > 0 && (
-                      <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                      <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-44 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl sm:max-h-56">
                         <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                           Recommended Foods (tap to select)
                         </p>

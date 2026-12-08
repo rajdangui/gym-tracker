@@ -759,7 +759,13 @@ export default function SupplementTracker({
             type="text"
             required
             value={name}
-            onFocus={() => setShowSupDropdown(true)}
+            onFocus={(e) => {
+              setShowSupDropdown(true);
+              const el = e.currentTarget;
+              window.setTimeout(() => {
+                el.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 140);
+            }}
             onBlur={() =>
               window.setTimeout(() => setShowSupDropdown(false), 180)
             }
@@ -768,7 +774,7 @@ export default function SupplementTracker({
               setShowSupDropdown(true);
             }}
             placeholder="Supplement name (e.g. Creatine Monohydrate)"
-            className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-teal-500"
+            className="scroll-mt-20 w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-teal-500"
           />
 
           <div className="relative">
@@ -779,7 +785,7 @@ export default function SupplementTracker({
               </div>
             )}
             {showSupDropdown && supSuggestions.length > 0 && (
-              <div className="mb-2 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+              <div className="mb-2 max-h-40 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl sm:max-h-48">
                 <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                   Recommended Supplements (tap to auto-fill)
                 </p>

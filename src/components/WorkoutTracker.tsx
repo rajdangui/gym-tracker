@@ -1248,7 +1248,13 @@ export default function WorkoutTracker({
                   <input
                     type="text"
                     value={workout.title}
-                    onFocus={() => setShowTitleDropdown(true)}
+                    onFocus={(e) => {
+                      setShowTitleDropdown(true);
+                      const el = e.currentTarget;
+                      window.setTimeout(() => {
+                        el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }, 140);
+                    }}
                     onBlur={() =>
                       window.setTimeout(() => setShowTitleDropdown(false), 160)
                     }
@@ -1257,10 +1263,10 @@ export default function WorkoutTracker({
                       onChangeWorkout({ ...workout, title: e.target.value });
                     }}
                     placeholder="Workout title (e.g. Push Day, Upper Body...)"
-                    className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-lg font-bold text-white outline-none transition focus:border-emerald-500"
+                    className="scroll-mt-20 w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 text-lg font-bold text-white outline-none transition focus:border-emerald-500"
                   />
                   {showTitleDropdown && titleSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                    <div className="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-40 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d13]/95 p-1.5 shadow-2xl backdrop-blur-xl sm:max-h-48">
                       <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                         Recommended Workout Names
                       </p>
@@ -1534,7 +1540,13 @@ export default function WorkoutTracker({
               <input
                 type="text"
                 value={newExerciseName}
-                onFocus={() => setShowExerciseDropdown(true)}
+                onFocus={(e) => {
+                  setShowExerciseDropdown(true);
+                  const el = e.currentTarget;
+                  window.setTimeout(() => {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }, 140);
+                }}
                 onBlur={() =>
                   window.setTimeout(() => setShowExerciseDropdown(false), 180)
                 }
@@ -1543,7 +1555,7 @@ export default function WorkoutTracker({
                   setShowExerciseDropdown(true);
                 }}
                 placeholder="Type exercise (e.g. bench, rdl, lat, squat)..."
-                className="w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 pr-9 text-sm text-white outline-none transition focus:border-emerald-500"
+                className="scroll-mt-20 w-full rounded-xl border border-white/[0.08] bg-black/40 px-4 py-2.5 pr-9 text-sm text-white outline-none transition focus:border-emerald-500"
               />
               {loadingExerciseSuggest && (
                 <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-emerald-400" />
